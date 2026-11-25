@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Insumos en AR</title>
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <script src="insumos.js"></script>
+  <script src="camporee.js"></script>
+  <style>
+    html { background: #000; }
+    /* body transparente: si tuviera fondo, taparía el video de la cámara */
+    body { margin: 0; height: 100%; background: transparent; font-family: system-ui, sans-serif; overflow: hidden; }
+    #video {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; z-index: 0; background: transparent;
+    }
+    #inicio {
+      position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 16px; padding: 24px; box-sizing: border-box;
+      background: #15171d; color: #f3efe8; text-align: center;
+    }
+    #inicio h1 { margin: 0; font-size: 26px; }
+    #inicio p { margin: 0; max-width: 420px; line-height: 1.45; color: #cfc8bd; font-size: 15px; }
+    #inicio button {
+      font: 600 17px system-ui, sans-serif; padding: 14px 26px; border: 0; border-radius: 12px;
+      background: #b08d57; color: #15171d; cursor: pointer; min-width: 240px;
+    }
+    #inicio button.secundario { background: #2c303b; color: #f3efe8; }
+    #inicio button[hidden] { display: none; }
+    #error { color: #ff9b8a; }
+    #ayuda {
+      position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+      z-index: 10; max-width: calc(100% - 32px); box-sizing: border-box;
+      background: rgba(10, 12, 18, .7); color: #f3efe8; padding: 10px 16px;
+      border-radius: 10px; font-size: 14px; line-height: 1.4; text-align: center; pointer-events: none;
+    }
+    #ayuda[hidden] { display: none; }
+    #aviso { color: #ffd27a; }
+    #btnCentrar {
+      position: fixed; right: 16px; top: calc(16px + env(safe-area-inset-top)); z-index: 11;
+      font: 600 14px system-ui, sans-serif; padding: 10px 14px; border: 0; border-radius: 10px;
+      background: rgba(10, 12, 18, .7); color: #f3efe8;
+    }
+    #btnCentrar[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <video id="video" autoplay playsinline muted></video>
+
+  <div id="inicio">
+    <h1>Insumos en realidad aumentada</h1>
+    <p>Las fotos van a aparecer flotando a tu alrededor. Vas a ver tu entorno con la cámara del teléfono.</p>
+    <button id="btnCamara">Comenzar con la cámara</button>
+    <button id="btnXR" class="secundario" hidden>AR completo (caminar entre las fotos)</button>
+    <p id="error"></p>
+    <p id="aviso"></p>
+    <a href="galeria.html" style="color:#b08d57;font-size:14px">Ver la galería virtual (sin cámara)</a>
+    <a href="carrusel.html" style="color:#b08d57;font-size:14px">Memorias del Camporee 2026</a>
+  </div>
+
+  <button id="btnCentrar" hidden>⟲ Centrar fotos</button>
+
+  <div id="ayuda" hidden>Girá a tu alrededor para encontrar las fotos · Caminá alrededor · Tocá una para ver su descripción</div>
+
+  <a-scene id="escena" embedded style="position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; background: transparent;"
+           renderer="alpha: true; colorManagement: true; antialias: true"
+           vr-mode-ui="enabled: false"
+           device-orientation-permission-ui="enabled: false"
+           webxr="referenceSpaceType: local-floor; optionalFeatures: local-floor, dom-overlay; overlayElement: #ayuda"
+           cursor="rayOrigin: mouse" raycaster="objects: .clickable">
+
+    <a-entity light="type: ambient; intensity: 0.9"></a-entity>
+    <a-entity light="type: directional; intensity: 0.6" position="1 3 2"></a-entity>
+
+    <a-camera id="camara" position="0 1.6 0" wasd-controls-enabled="false"
+              look-controls="magicWindowTrackingEnabled: true; touchEnabled: false"></a-camera>
+
+    <a-entity id="fotos"></a-entity>
+  </a-scene>
+
+<script>
+(() => {
+  const ALTURA = 1.5;      // altura de las fotos (m)
+  const ANCHO_MAX = 1.1, ALTO_MAX = 1.1;
+  // Fotos del Camporee + insumos, todas en el mismo círculo
+  const items = [...((window.CAMPOREE && window.CAMPOREE.fotos) || []), ...(window.INSUMOS || [])]
+    .map((d, i) => ({ ...d, i }));
+  // El radio crece con la cantidad de fotos para que no se encimen (~1.5 m de arco por foto)
+  const RADIO = Math.max(2.2, items.length * 1.5 / (2 * Math.PI));
+  let cid = 0;
+
+  const $ = id => document.getElementById(id);
+  const escena = $('escena'), video = $('video');
+
+  // ---------- utilidades ----------
+  function registrar(el) {
+    el.id = el.id || 'tx' + (cid++);
+    el.style.display = 'none';
+    document.body.appendChild(el);
+    return '#' + el.id;
+  }
+  function lienzo(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
+  function envolver(ctx, texto, anchoMax) {
+    const lineas = []; let linea = '';
+    for (const p of String(texto || '').split(/\s+/).filter(Boolean)) {
+      const prueba = linea ? linea + ' ' + p : p;
+      if (ctx.measureText(prueba).width > anchoMax && linea) { lineas.push(linea); linea = p; } else linea = prueba;
+    }
+    if (linea) lineas.push(linea);
+    return lineas;
+  }
+  function placeholder(item) {
+    const [c, ctx] = lienzo(1000, 750);
+    ctx.fillStyle = `hsl(${(item.i * 57) % 360} 45% 35%)`; ctx.fillRect(0, 0, 1000, 750);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = 'bold 80px system-ui, sans-serif';
+    ctx.fillText(item.titulo || 'Insumo', 500, 370);
+    ctx.font = '36px system-ui, sans-serif'; ctx.fillText('Falta: ' + item.foto, 500, 440);
+    return c;
+  }
+  function cargar(item) {
+    return new Promise(res => {
+      const img = new Image();
+      img.onload = () => {
+        // Textura de máx. 1024 px: con 20+ fotos a tamaño completo el celular se queda sin memoria y no muestra nada
+        const k = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight));
+        const [c, ctx] = lienzo(Math.round(img.naturalWidth * k), Math.round(img.naturalHeight * k));
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        item.img = c; item.w = c.width; item.h = c.height; res();
+      };
+      img.onerror = () => { const c = placeholder(item); item.img = c; item.w = c.width; item.h = c.height; res(); };
+      img.src = item.foto;
+    });
+  }
+  // Tarjeta con título (y descripción si está abierta)
+  function tarjeta(item, conDescripcion) {
+    const W = 1000;
+    const [m, mctx] = lienzo(1, 1);
+    mctx.font = '400 38px system-ui, sans-serif';
+    const lineas = conDescripcion ? envolver(mctx, item.descripcion, W - 80) : [];
+    const H = 120 + (lineas.length ? lineas.length * 50 + 30 : 0);
+    const [c, ctx] = lienzo(W, H);
+    ctx.fillStyle = 'rgba(15,17,22,.85)';
+    ctx.beginPath(); ctx.roundRect(0, 0, W, H, 28); ctx.fill();
+    ctx.fillStyle = '#f3efe8'; ctx.font = '700 56px system-ui, sans-serif'; ctx.textBaseline = 'middle';
+    ctx.fillText(item.titulo, 40, 62);
+    ctx.fillStyle = '#d6cfc4'; ctx.font = '400 38px system-ui, sans-serif'; ctx.textBaseline = 'alphabetic';
+    lineas.forEach((l, k) => ctx.fillText(l, 40, 150 + k * 50));
+    return [registrar(c), H / W];
+  }
+  function ubicar(el, angulo, radio, y) {
+    el.setAttribute('position', { x: Math.sin(angulo) * radio, y, z: -Math.cos(angulo) * radio });
+    el.setAttribute('rotation', { x: 0, y: -angulo * 180 / Math.PI, z: 0 });
+  }
+
+  // ---------- fotos fijas en el espacio (con volumen) ----------
+  const GROSOR = 0.05;   // espesor del marco (m)
+  function construir() {
+    const cont = $('fotos');
+    items.forEach(item => {
+      // Repartidas en 360°; la primera queda justo adelante
+      item.angulo = (item.i / items.length) * Math.PI * 2;
+      const ar = item.w / item.h;
+      let w = ANCHO_MAX, h = w / ar;
+      if (h > ALTO_MAX) { h = ALTO_MAX; w = h * ar; }
+      const tex = registrar(item.img);
+
+      // Ancla fija en el mundo: no flota ni se desplaza
+      const ancla = document.createElement('a-entity');
+      ubicar(ancla, item.angulo, RADIO, ALTURA);
+
+      // Marco con grosor real (caja) para que se note la profundidad de lado
+      const marco = document.createElement('a-box');
+      marco.setAttribute('width', w + 0.08); marco.setAttribute('height', h + 0.08); marco.setAttribute('depth', GROSOR);
+      marco.setAttribute('material', 'color: #2a2118; roughness: 0.6; metalness: 0.2');
+      marco.classList.add('clickable');
+
+      // Cara delantera
+      const frente = document.createElement('a-plane');
+      frente.setAttribute('width', w); frente.setAttribute('height', h);
+      frente.setAttribute('position', { x: 0, y: 0, z: GROSOR / 2 + 0.002 });
+      frente.setAttribute('material', { src: tex, shader: 'flat', side: 'front' });
+      frente.classList.add('clickable');
+
+      // Cara trasera: la misma foto girada 180°, así desde atrás se ve derecha (no en espejo)
+      const atras = document.createElement('a-plane');
+      atras.setAttribute('width', w); atras.setAttribute('height', h);
+      atras.setAttribute('position', { x: 0, y: 0, z: -GROSOR / 2 - 0.002 });
+      atras.setAttribute('rotation', '0 180 0');
+      atras.setAttribute('material', { src: tex, shader: 'flat', side: 'front' });
+      atras.classList.add('clickable');
+
+      // Pedestal hasta el piso + sombra: le da escala y profundidad al cuadro
+      const baseY = -(h / 2) - 0.04;
+      const poste = document.createElement('a-cylinder');
+      poste.setAttribute('radius', 0.015); poste.setAttribute('height', ALTURA + baseY);
+      poste.setAttribute('position', { x: 0, y: baseY - (ALTURA + baseY) / 2, z: 0 });
+      poste.setAttribute('material', 'color: #b08d57; metalness: 0.6; roughness: 0.3');
+      const sombra = document.createElement('a-circle');
+      sombra.setAttribute('radius', Math.max(w, 0.5) * 0.45);
+      sombra.setAttribute('rotation', '-90 0 0');
+      sombra.setAttribute('position', { x: 0, y: -ALTURA + 0.005, z: 0 });
+      sombra.setAttribute('material', 'color: #000; opacity: 0.35; transparent: true; shader: flat');
+
+      // Ficha con título: una por cada lado
+      const info = document.createElement('a-plane');
+      info.setAttribute('material', 'shader: flat; transparent: true; side: front');
+      const infoAtras = document.createElement('a-plane');
+      infoAtras.setAttribute('material', 'shader: flat; transparent: true; side: front');
+      infoAtras.setAttribute('rotation', '0 180 0');
+      item.info = info; item.infoAtras = infoAtras; item.hFoto = h; item.wFoto = w;
+      ponerTarjeta(item, false);
+
+      ancla.append(marco, frente, atras, poste, sombra, info, infoAtras);
+      cont.appendChild(ancla);
+      item.ancla = ancla;
+
+      [marco, frente, atras].forEach(el => el.addEventListener('click', () => alternar(item)));
+    });
+  }
+  function ponerTarjeta(item, abierta) {
+    const [src, prop] = tarjeta(item, abierta);
+    const ancho = Math.max(item.wFoto, 0.9), alto = ancho * prop;
+    const y = (item.hFoto / 2) + 0.08 + alto / 2;   // arriba del cuadro, para no chocar con el poste
+    item.info.setAttribute('width', ancho); item.info.setAttribute('height', alto);
+    item.info.setAttribute('position', { x: 0, y, z: GROSOR / 2 + 0.01 });
+    item.info.setAttribute('material', 'src', src);
+    item.infoAtras.setAttribute('width', ancho); item.infoAtras.setAttribute('height', alto);
+    item.infoAtras.setAttribute('position', { x: 0, y, z: -GROSOR / 2 - 0.01 });
+    item.infoAtras.setAttribute('material', 'src', src);
+  }
+  // Tocar una foto solo abre/cierra su descripción; la foto no se mueve
+  function alternar(item) {
+    const abrir = !item.abierta;
+    items.forEach(o => { if (o !== item && o.abierta) cerrar(o); });
+    item.abierta = abrir;
+    ponerTarjeta(item, abrir);
+  }
+  function cerrar(item) { item.abierta = false; ponerTarjeta(item, false); }
+
+  // Orienta el anillo de fotos según hacia dónde mira el usuario al empezar
+  function alinearConMirada() {
+    // Toma solo el giro horizontal (yaw) de la cámara y gira el anillo igual,
+    // así la primera foto queda justo adelante de donde apunta el teléfono.
+    const cam = $('camara').object3D;
+    cam.updateMatrixWorld(true);
+    const q = new THREE.Quaternion();
+    cam.getWorldQuaternion(q);
+    const yaw = new THREE.Euler().setFromQuaternion(q, 'YXZ').y;
+    $('fotos').object3D.rotation.y = yaw;
+  }
+
+  // ---------- modo 1: cámara + giroscopio (iPhone y Android) ----------
+  async function iniciarCamara() {
+    $('error').textContent = '';
+    let sinGiroscopio = false;
+    try {
+      // iOS pide permiso explícito para el giroscopio; tiene que ser lo primero dentro del toque.
+      // Si lo niegan, seguimos igual y se mira deslizando el dedo.
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        try { sinGiroscopio = (await DeviceOrientationEvent.requestPermission()) !== 'granted'; }
+        catch (_) { sinGiroscopio = true; }
+      }
+      if (sinGiroscopio || !AFRAME.utils.device.isMobile()) {
+        $('camara').setAttribute('look-controls', 'touchEnabled', true);
+        $('ayuda').textContent = 'Deslizá el dedo para mirar alrededor · Caminá alrededor de las fotos · Tocá una para ver su descripción';
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('Este navegador no permite usar la cámara. Abrí la página con https://');
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: false
+      });
+      video.srcObject = stream;
+      await video.play();
+      transparentarEscena();
+      $('inicio').hidden = true; $('inicio').style.display = 'none';
+      $('ayuda').hidden = false;
+      $('btnCentrar').hidden = false;
+      setTimeout(alinearConMirada, 500);
+      setTimeout(() => { $('ayuda').style.opacity = '0'; $('ayuda').style.transition = 'opacity 1s'; }, 7000);
+    } catch (e) {
+      const n = e && e.name;
+      $('error').textContent =
+        n === 'NotAllowedError' ? (esIOS
+          ? 'No se dio permiso para la cámara. En el iPhone: Ajustes › Safari › Cámara › Permitir, y recargá la página.'
+          : 'No se dio permiso para la cámara. Tocá el candado junto a la dirección › Permisos › Cámara › Permitir, y recargá.')
+        : n === 'NotFoundError' ? 'No se encontró ninguna cámara en este dispositivo.'
+        : n === 'NotReadableError' ? 'La cámara está siendo usada por otra app. Cerrala y volvé a intentar.'
+        : (e.message || String(e));
+    }
+  }
+
+  // La escena 3D tiene que ser transparente para que se vea la cámara detrás
+  function transparentarEscena() {
+    escena.object3D.background = null;
+    if (escena.renderer) escena.renderer.setClearColor(0x000000, 0);
+    if (escena.canvas) escena.canvas.style.background = 'transparent';
+  }
+
+  // ---------- compatibilidad ----------
+  const ua = navigator.userAgent;
+  const esIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const enApp = /FBAN|FBAV|Instagram|Line\/|WhatsApp|Snapchat|TikTok|musical_ly|GSA\//i.test(ua);
+  if (!window.isSecureContext) {
+    $('aviso').textContent = 'La cámara solo funciona si la página se abre con https://';
+  } else if (enApp) {
+    $('aviso').textContent = esIOS
+      ? 'Estás dentro de otra app. Para usar la cámara, tocá ••• y elegí "Abrir en Safari".'
+      : 'Estás dentro de otra app. Para usar la cámara, tocá ⋮ y elegí "Abrir en Chrome".';
+  }
+  $('btnCentrar').addEventListener('click', alinearConMirada);
+
+  // ---------- modo 2: WebXR AR (Android + Chrome) ----------
+  async function revisarXR() {
+    if (navigator.xr && navigator.xr.isSessionSupported) {
+      try { if (await navigator.xr.isSessionSupported('immersive-ar')) $('btnXR').hidden = false; } catch (_) {}
+    }
+  }
+  function iniciarXR() {
+    $('inicio').hidden = true; $('inicio').style.display = 'none';
+    $('ayuda').hidden = false;
+    escena.enterAR();
+  }
+  escena.addEventListener('enter-vr', () => {
+    if (escena.is('ar-mode')) {
+      // En AR los toques en pantalla llegan como eventos "select" de WebXR
+      escena.setAttribute('cursor', 'rayOrigin', 'xrselect');
+      $('fotos').object3D.rotation.y = 0;
+    }
+  });
+  escena.addEventListener('exit-vr', () => {
+    escena.setAttribute('cursor', 'rayOrigin', 'mouse');
+    $('inicio').hidden = false; $('inicio').style.display = '';
+    $('ayuda').hidden = true;
+  });
+
+  $('btnCamara').addEventListener('click', iniciarCamara);
+  $('btnXR').addEventListener('click', iniciarXR);
+
+  const arrancar = async () => { await Promise.all(items.map(cargar)); construir(); revisarXR(); };
+  escena.hasLoaded ? arrancar() : escena.addEventListener('loaded', arrancar);
+})();
+</script>
+</body>
+</html>
