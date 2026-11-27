@@ -3,302 +3,291 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Galería de Insumos</title>
+  <title>Galería</title>
   <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
-  <script src="insumos.js"></script>
+  <script src="galeria_fotos.js"></script>
   <style>
-    html, body { margin: 0; height: 100%; background: #15171d; font-family: system-ui, sans-serif; }
-    #ayuda {
-      position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
-      z-index: 10; max-width: calc(100% - 32px); box-sizing: border-box;
-      background: rgba(10, 12, 18, .78); color: #f3efe8; padding: 10px 16px;
-      border-radius: 10px; font-size: 14px; line-height: 1.4; text-align: center;
-      pointer-events: none;
+    html, body { margin: 0; height: 100%; background: #000; }
+    #barra {
+      position: fixed; left: 12px; top: calc(12px + env(safe-area-inset-top)); z-index: 10;
+      display: flex; gap: 8px;
     }
-    body.en-vr #ayuda { display: none; }
+    #barra a {
+      width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+      background: rgba(10, 12, 18, .6); color: #f3efe8;
+    }
+    #barra svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; }
+    body.en-vr #barra { display: none; }
   </style>
 </head>
 <body>
-  <div id="ayuda">Arrastrá o girá el celular para mirar alrededor · Tocá un cuadro para ver su ficha · Botón de lentes abajo a la derecha para entrar en VR</div>
+  <!-- Sin texto: solo íconos. Casa = inicio · Anillo = modo carrusel AR alrededor del teléfono -->
+  <div id="barra">
+    <a href="index.html" aria-label="Inicio"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg></a>
+    <a href="camara.html" aria-label="Carrusel en realidad aumentada"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="4"/><rect x="9" y="6" width="6" height="12" rx="1.5"/></svg></a>
+  </div>
 
-  <a-scene id="escena" background="color: #15171d" renderer="colorManagement: true; antialias: true"
-           cursor="rayOrigin: mouse" raycaster="objects: .clickable" vr-mode-ui="enabled: true">
+  <a-scene id="escena" background="color: #000" renderer="colorManagement: true; antialias: true"
+           cursor="rayOrigin: mouse" raycaster="objects: .clickable" vr-mode-ui="enabled: true"
+           fog="type: exponential; color: #0b0a09; density: 0.02">
 
-    <!-- Luces -->
-    <a-entity light="type: ambient; intensity: 0.8"></a-entity>
-    <a-entity light="type: point; intensity: 0.8; distance: 30" position="0 3.6 0"></a-entity>
+    <a-entity light="type: hemisphere; color: #fff6e8; groundColor: #3a2c20; intensity: 0.9"></a-entity>
+    <a-entity light="type: ambient; intensity: 0.35"></a-entity>
 
-    <!-- Sala: piso, pared circular, techo -->
     <a-entity id="sala"></a-entity>
 
-    <!-- Cuadros -->
-    <a-entity id="galeria"></a-entity>
-
-    <!-- Ficha de detalle -->
-    <a-entity id="detalle" visible="false"></a-entity>
-
-    <!-- Jugador -->
-    <a-entity id="rig">
+    <a-entity id="rig" position="0 0 5.5">
       <a-camera id="camara" position="0 1.6 0" wasd-controls-enabled="false" look-controls="magicWindowTrackingEnabled: true">
-        <!-- Cursor por mirada (solo en VR con celular/Cardboard) -->
+        <!-- Telón negro para las transiciones (funciona también dentro del visor) -->
+        <a-sphere id="telon" radius="0.3" material="color: #000; shader: flat; side: back; transparent: true; opacity: 1; depthTest: false"
+                  render-order="999"></a-sphere>
         <a-entity id="mira" position="0 0 -1" visible="false"
-                  cursor="fuse: true; fuseTimeout: 1500"
+                  cursor="fuse: true; fuseTimeout: 1300"
                   raycaster="objects: .clickable; enabled: false"
                   geometry="primitive: ring; radiusInner: 0.012; radiusOuter: 0.018"
-                  material="color: #ffffff; shader: flat"
-                  animation__fuse="startEvents: fusing; property: scale; from: 1 1 1; to: 0.3 0.3 0.3; dur: 1500"
+                  material="color: #fff; shader: flat"
+                  animation__fuse="startEvents: fusing; property: scale; from: 1 1 1; to: 0.3 0.3 0.3; dur: 1300"
                   animation__reset="startEvents: mouseleave, click; property: scale; to: 1 1 1; dur: 150"></a-entity>
       </a-camera>
-      <!-- Controles de Meta Quest u otros visores -->
       <a-entity laser-controls="hand: right" raycaster="objects: .clickable; far: 30"></a-entity>
       <a-entity laser-controls="hand: left" raycaster="objects: .clickable; far: 30"></a-entity>
     </a-entity>
   </a-scene>
 
 <script>
-(() => {
-  const ALTURA_OJOS = 1.6;
-  const ANCHO_MAX = 1.6, ALTO_MAX = 1.2;
-  const items = (window.INSUMOS || []).map((d, i) => ({ ...d, i }));
-  const R = Math.max(4, items.length * 0.55);  // radio de la sala según cantidad de fotos
-  let actual = -1;
-  let cid = 0;
+AFRAME.registerComponent('render-order', {
+  schema: { type: 'number' },
+  init() { this.el.addEventListener('loaded', () => this.el.object3D.traverse(o => o.renderOrder = this.data)); }
+});
 
-  // ---------- utilidades de canvas ----------
-  function registrar(el) {
-    el.id = el.id || 'tx' + (cid++);
-    el.style.display = 'none';
-    document.body.appendChild(el);
-    return '#' + el.id;
-  }
-  function lienzo(w, h) {
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    return [c, c.getContext('2d')];
-  }
-  function envolver(ctx, texto, anchoMax) {
-    const lineas = [];
-    for (const parrafo of String(texto || '').split('\n')) {
-      let linea = '';
-      for (const palabra of parrafo.split(/\s+/).filter(Boolean)) {
-        const prueba = linea ? linea + ' ' + palabra : palabra;
-        if (ctx.measureText(prueba).width > anchoMax && linea) { lineas.push(linea); linea = palabra; }
-        else linea = prueba;
+(() => {
+  // ---------- sala: 8 m de ancho × 12 m de largo, 16 cuadros por sala ----------
+  const ANCHO = 8, LARGO = 12, ALTO = 4, OJOS = 1.6;
+  const MAX_W = 1.5, MAX_H = 1.15;
+  const fotos = (window.GALERIA || []).map(([src, w, h]) => ({ src, w, h }));
+  // Posiciones en la pared: [x, z, giroY]
+  const lugares = [];
+  for (let k = 0; k < 6; k++) lugares.push([-ANCHO / 2 + 0.02, -LARGO / 2 + 1.25 + k * 1.9, 90]);   // pared izquierda
+  [-2.6, 2.6].forEach(x => lugares.push([x, -LARGO / 2 + 0.02, 0]));                                 // pared del fondo
+  for (let k = 5; k >= 0; k--) lugares.push([ANCHO / 2 - 0.02, -LARGO / 2 + 1.25 + k * 1.9, -90]);   // pared derecha
+  [2.6, -2.6].forEach(x => lugares.push([x, LARGO / 2 - 0.02, 180]));                                // pared de entrada
+  const POR_SALA = lugares.length;
+  const SALAS = Math.max(1, Math.ceil(fotos.length / POR_SALA));
+
+  const $ = id => document.getElementById(id);
+  const escena = $('escena'), sala = $('sala'), rig = $('rig'), telon = $('telon');
+  const cargador = new THREE.TextureLoader();
+  let actual = 0, texturas = [], ocupado = false, ampliada = null;
+
+  // ---------- texturas generadas (piso de madera y halo de luz) ----------
+  function lienzo(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
+  function texturaPiso() {
+    const [c, ctx] = lienzo(512, 512);
+    for (let i = 0; i < 8; i++) {
+      for (let j = 0; j < 2; j++) {
+        const l = 26 + Math.random() * 8;
+        ctx.fillStyle = `hsl(28 38% ${l}%)`;
+        ctx.fillRect(i * 64, j * 256 + (i % 2) * 128, 64, 256);
+        ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 2;
+        ctx.strokeRect(i * 64, j * 256 + (i % 2) * 128, 64, 256);
       }
-      lineas.push(linea);
     }
-    return lineas;
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(ANCHO / 2, LARGO / 2);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
   }
-  function placeholder(item) {
-    const [c, ctx] = lienzo(1200, 900);
-    const g = ctx.createLinearGradient(0, 0, 1200, 900);
-    const tono = (item.i * 57) % 360;
-    g.addColorStop(0, `hsl(${tono} 45% 42%)`);
-    g.addColorStop(1, `hsl(${(tono + 40) % 360} 50% 22%)`);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, 1200, 900);
-    ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.textAlign = 'center';
-    ctx.font = 'bold 96px system-ui, sans-serif';
-    ctx.fillText(item.titulo || 'Insumo', 600, 440);
-    ctx.font = '40px system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.7)';
-    ctx.fillText('Falta la foto: ' + item.foto, 600, 520);
-    return c;
+  function texturaHalo() {
+    const [c, ctx] = lienzo(256, 256);
+    const g = ctx.createRadialGradient(128, 40, 4, 128, 110, 150);
+    g.addColorStop(0, 'rgba(255,236,200,.75)'); g.addColorStop(1, 'rgba(255,236,200,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
+    return new THREE.CanvasTexture(c);
   }
-  function cargar(item) {
-    return new Promise(res => {
-      const img = new Image();
-      img.onload = () => { item.img = img; item.w = img.naturalWidth; item.h = img.naturalHeight; res(); };
-      img.onerror = () => { const c = placeholder(item); item.img = c; item.w = c.width; item.h = c.height; res(); };
-      img.src = item.foto;
+  const HALO = texturaHalo();
+  function ponerMapa(el, tex, extra = {}) {
+    const aplicar = () => {
+      const m = el.getObject3D('mesh').material;
+      m.map = tex; Object.assign(m, extra); m.needsUpdate = true;
+    };
+    el.getObject3D('mesh') ? aplicar() : el.addEventListener('loaded', aplicar, { once: true });
+  }
+
+  // ---------- estructura de la sala (se arma una vez) ----------
+  function estructura() {
+    const s = document.createElement('a-entity');
+    s.innerHTML = `
+      <a-plane id="piso" width="${ANCHO}" height="${LARGO}" rotation="-90 0 0" class="clickable"
+               material="roughness: .8; metalness: 0"></a-plane>
+      <a-plane width="${ANCHO}" height="${LARGO}" rotation="90 0 0" position="0 ${ALTO} 0" material="color: #e9e3d8; shader: flat"></a-plane>
+      <a-box width="${ANCHO}" height="${ALTO}" depth="0.1" position="0 ${ALTO / 2} ${-LARGO / 2 - 0.05}" material="color: #efe9df"></a-box>
+      <a-box width="0.1" height="${ALTO}" depth="${LARGO}" position="${-ANCHO / 2 - 0.05} ${ALTO / 2} 0" material="color: #efe9df"></a-box>
+      <a-box width="0.1" height="${ALTO}" depth="${LARGO}" position="${ANCHO / 2 + 0.05} ${ALTO / 2} 0" material="color: #efe9df"></a-box>
+      <a-box width="${ANCHO}" height="${ALTO}" depth="0.1" position="0 ${ALTO / 2} ${LARGO / 2 + 0.05}" material="color: #efe9df"></a-box>
+      <!-- zócalo -->
+      <a-box width="${ANCHO}" height="0.14" depth="0.03" position="0 0.07 ${-LARGO / 2 + 0.015}" material="color: #2b211a"></a-box>
+      <a-box width="${ANCHO}" height="0.14" depth="0.03" position="0 0.07 ${LARGO / 2 - 0.015}" material="color: #2b211a"></a-box>
+      <a-box width="0.03" height="0.14" depth="${LARGO}" position="${-ANCHO / 2 + 0.015} 0.07 0" material="color: #2b211a"></a-box>
+      <a-box width="0.03" height="0.14" depth="${LARGO}" position="${ANCHO / 2 - 0.015} 0.07 0" material="color: #2b211a"></a-box>
+      <!-- banca al centro -->
+      <a-box width="0.6" height="0.08" depth="2.2" position="0 0.45 0" material="color: #3b2a1e; roughness: .5"></a-box>
+      <a-box width="0.5" height="0.4" depth="0.08" position="0 0.21 0.9" material="color: #1c1612"></a-box>
+      <a-box width="0.5" height="0.4" depth="0.08" position="0 0.21 -0.9" material="color: #1c1612"></a-box>
+      <!-- puertas: marco oscuro en el centro de las paredes cortas -->
+      <a-plane width="1.6" height="2.6" position="0 1.3 ${-LARGO / 2 + 0.01}" material="color: #0b0a09; shader: flat"></a-plane>
+      <a-plane width="1.6" height="2.6" position="0 1.3 ${LARGO / 2 - 0.01}" rotation="0 180 0" material="color: #0b0a09; shader: flat"></a-plane>
+      <!-- flechas en el piso para ir a la sala siguiente / anterior -->
+      <a-entity id="irSig" position="0 0.02 ${-LARGO / 2 + 0.9}"></a-entity>
+      <a-entity id="irAnt" position="0 0.02 ${LARGO / 2 - 0.9}" rotation="0 180 0"></a-entity>
+      <a-entity id="cuadros"></a-entity>`;
+    sala.appendChild(s);
+    ponerMapa($('piso'), texturaPiso());
+
+    for (const [id, dir] of [['irSig', 1], ['irAnt', -1]]) {
+      const cont = $(id);
+      cont.innerHTML = `
+        <a-circle radius="0.45" rotation="-90 0 0" class="clickable" material="color: #b08d57; shader: flat; opacity: .25; transparent: true"></a-circle>
+        <a-triangle vertex-a="0 0.28 0" vertex-b="-0.24 -0.12 0" vertex-c="0.24 -0.12 0" rotation="-90 0 0" position="0 0.005 0"
+                    material="color: #e8c98f; shader: flat"
+                    animation="property: position; from: 0 0.005 0.08; to: 0 0.005 -0.08; dir: alternate; loop: true; dur: 900; easing: easeInOutSine"></a-triangle>`;
+      cont.querySelector('a-circle').addEventListener('click', () => irA(actual + dir));
+    }
+    // Tocar el piso: caminar hasta ahí
+    $('piso').addEventListener('click', e => {
+      if (ocupado || !e.detail.intersection) return;
+      const p = e.detail.intersection.point;
+      const x = THREE.MathUtils.clamp(p.x, -ANCHO / 2 + 0.8, ANCHO / 2 - 0.8);
+      const z = THREE.MathUtils.clamp(p.z, -LARGO / 2 + 0.8, LARGO / 2 - 0.8);
+      rig.setAttribute('animation__mover', { property: 'position', to: `${x} 0 ${z}`, dur: 900, easing: 'easeInOutQuad' });
     });
   }
-  function medidas(item, anchoMax, altoMax) {
-    const ar = item.w / item.h;
-    let w = anchoMax, h = w / ar;
-    if (h > altoMax) { h = altoMax; w = h * ar; }
+
+  // ---------- cuadros de la sala actual ----------
+  function medidas(f) {
+    const ar = f.w / f.h;
+    let w = MAX_W, h = w / ar;
+    if (h > MAX_H) { h = MAX_H; w = h * ar; }
     return [w, h];
   }
-  function etiqueta(texto, w, h, opts = {}) {
-    const esc = 512;
-    const [c, ctx] = lienzo(Math.round(w * esc), Math.round(h * esc));
-    ctx.fillStyle = opts.fondo || 'rgba(20,22,28,.85)';
-    const r = 24;
-    ctx.beginPath(); ctx.roundRect(0, 0, c.width, c.height, r); ctx.fill();
-    ctx.fillStyle = opts.color || '#f3efe8';
-    ctx.font = `${opts.peso || 600} ${Math.round(c.height * 0.5)}px system-ui, sans-serif`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(texto, c.width / 2, c.height / 2 + 2);
-    return registrar(c);
+  function limpiar() {
+    texturas.forEach(t => t.dispose());
+    texturas = [];
+    ampliada = null;
+    $('cuadros').innerHTML = '';
   }
-  function plano(src, w, h, extra = {}) {
-    const p = document.createElement('a-plane');
-    p.setAttribute('width', w); p.setAttribute('height', h);
-    p.setAttribute('material', { src, shader: 'flat', transparent: true, side: 'double' });
-    for (const [k, v] of Object.entries(extra)) p.setAttribute(k, v);
-    return p;
-  }
-  function hover(el) {
-    el.addEventListener('mouseenter', () => el.setAttribute('animation__h', { property: 'scale', to: '1.06 1.06 1.06', dur: 150 }));
-    el.addEventListener('mouseleave', () => el.setAttribute('animation__h', { property: 'scale', to: '1 1 1', dur: 150 }));
-  }
-  function ubicar(el, angulo, radio, y) {
-    el.setAttribute('position', { x: Math.sin(angulo) * radio, y, z: -Math.cos(angulo) * radio });
-    el.setAttribute('rotation', { x: 0, y: -angulo * 180 / Math.PI, z: 0 });
-  }
-
-  // ---------- sala ----------
-  function construirSala() {
-    const sala = document.getElementById('sala');
-    sala.innerHTML = `
-      <a-circle radius="${R + 0.6}" rotation="-90 0 0" material="color: #3a3530; roughness: 1"></a-circle>
-      <a-circle radius="1.2" rotation="-90 0 0" position="0 0.01 0" material="color: #b08d57; shader: flat; opacity: .35; transparent: true"></a-circle>
-      <a-cylinder radius="${R + 0.6}" height="4.2" position="0 2.1 0" open-ended="true"
-                  material="color: #ece6dc; side: back; roughness: 1"></a-cylinder>
-      <a-circle radius="${R + 0.6}" rotation="90 0 0" position="0 4.2 0" material="color: #d9d2c6; side: double"></a-circle>`;
-  }
-
-  // ---------- cuadros ----------
-  function construirGaleria() {
-    const gal = document.getElementById('galeria');
-    items.forEach(item => {
-      item.src = registrar(item.img);
-      item.angulo = (item.i / items.length) * Math.PI * 2;
-      const [w, h] = medidas(item, ANCHO_MAX, ALTO_MAX);
+  function llenar(n) {
+    const cont = $('cuadros');
+    const lote = fotos.slice(n * POR_SALA, (n + 1) * POR_SALA);
+    const promesas = lote.map((f, k) => new Promise(res => {
+      const [x, z, gy] = lugares[k];
+      const [w, h] = medidas(f);
+      const ancla = document.createElement('a-entity');
+      ancla.setAttribute('position', `${x} ${OJOS} ${z}`);
+      ancla.setAttribute('rotation', `0 ${gy} 0`);
 
       const cuadro = document.createElement('a-entity');
-      ubicar(cuadro, item.angulo, R, ALTURA_OJOS);
+      cuadro.setAttribute('scale', '0.001 0.001 0.001');
+      cuadro.innerHTML = `
+        <a-plane width="${w + 1.1}" height="${h + 1.3}" position="0 0.25 0.005" material="transparent: true; shader: flat; depthWrite: false; opacity: 0"></a-plane>
+        <a-box width="${w + 0.14}" height="${h + 0.14}" depth="0.05" position="0 0 0.025" class="clickable" material="color: #1f1813; roughness: .5; metalness: .15"></a-box>
+        <a-plane width="${w + 0.06}" height="${h + 0.06}" position="0 0 0.051" material="color: #f6f1e7; shader: flat"></a-plane>
+        <a-plane width="${w}" height="${h}" position="0 0 0.053" class="clickable" material="shader: flat; color: #222"></a-plane>
+        <a-box width="0.5" height="0.04" depth="0.12" position="0 ${h / 2 + 0.3} 0.08" material="color: #b08d57; metalness: .7; roughness: .3"></a-box>`;
+      const [halo, marco, , foto] = cuadro.children;
+      ponerMapa(halo, HALO, { opacity: 1 });
+      cargador.load(f.src, tex => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        texturas.push(tex);
+        ponerMapa(foto, tex, { color: new THREE.Color('#fff') });
+        res();
+      }, undefined, () => res());
+      [marco, foto].forEach(el => el.addEventListener('click', () => ampliar(cuadro)));
+      ancla.appendChild(cuadro);
+      cont.appendChild(ancla);
+    }));
+    return Promise.all(promesas);
+  }
 
-      const marco = document.createElement('a-box');
-      marco.setAttribute('width', w + 0.12); marco.setAttribute('height', h + 0.12); marco.setAttribute('depth', 0.05);
-      marco.setAttribute('material', 'color: #2e2622; roughness: .6');
-      marco.classList.add('clickable');
+  // Tocar un cuadro: se acerca hacia uno; tocar de nuevo lo regresa a la pared
+  function ampliar(cuadro) {
+    if (ocupado) return;
+    const volver = c => {
+      c.setAttribute('animation__z', { property: 'position', to: '0 0 0', dur: 450, easing: 'easeInOutQuad' });
+      c.setAttribute('animation__s', { property: 'scale', to: '1 1 1', dur: 450, easing: 'easeInOutQuad' });
+    };
+    if (ampliada === cuadro) { volver(cuadro); ampliada = null; return; }
+    if (ampliada) volver(ampliada);
+    ampliada = cuadro;
+    cuadro.setAttribute('animation__z', { property: 'position', to: '0 0 0.9', dur: 550, easing: 'easeOutCubic' });
+    cuadro.setAttribute('animation__s', { property: 'scale', to: '1.35 1.35 1.35', dur: 550, easing: 'easeOutCubic' });
+  }
 
-      const foto = plano(item.src, w, h, { position: '0 0 0.03' });
-      foto.classList.add('clickable');
-
-      const nombre = plano(etiqueta(item.titulo, Math.max(1.2, w * 0.9), 0.22), Math.max(1.2, w * 0.9), 0.22,
-                           { position: `0 ${-(h / 2) - 0.28} 0.03` });
-
-      const grupo = document.createElement('a-entity');
-      grupo.append(marco, foto);
-      hover(grupo);
-      [marco, foto].forEach(el => el.addEventListener('click', () => abrir(item.i)));
-
-      cuadro.append(grupo, nombre);
-      gal.appendChild(cuadro);
+  // ---------- animación de entrada ----------
+  function telonA(op, dur) {
+    return new Promise(res => {
+      telon.setAttribute('visible', true);
+      telon.setAttribute('animation__t', { property: 'material.opacity', to: op, dur, easing: 'easeInOutQuad' });
+      setTimeout(() => { if (op === 0) telon.setAttribute('visible', false); res(); }, dur + 30);
     });
   }
-
-  // ---------- ficha de detalle ----------
-  function fichaCanvas(item) {
-    const W = 1800, H = 1000, pad = 60;
-    const [c, ctx] = lienzo(W, H);
-    ctx.fillStyle = 'rgba(18,20,26,.94)';
-    ctx.beginPath(); ctx.roundRect(0, 0, W, H, 40); ctx.fill();
-
-    // foto a la izquierda (contenida)
-    const zonaW = 1000, zonaH = H - pad * 2;
-    const ar = item.w / item.h;
-    let fw = zonaW, fh = fw / ar;
-    if (fh > zonaH) { fh = zonaH; fw = fh * ar; }
-    ctx.drawImage(item.img, pad + (zonaW - fw) / 2, pad + (zonaH - fh) / 2, fw, fh);
-
-    // texto a la derecha
-    const x = pad * 2 + zonaW, anchoTxt = W - x - pad;
-    ctx.fillStyle = '#b08d57';
-    ctx.font = '600 34px system-ui, sans-serif';
-    ctx.fillText(`${item.i + 1} / ${items.length}`, x, pad + 30);
-    ctx.fillStyle = '#f3efe8';
-    ctx.font = '700 64px system-ui, sans-serif';
-    let y = pad + 110;
-    for (const l of envolver(ctx, item.titulo, anchoTxt)) { ctx.fillText(l, x, y); y += 74; }
-    y += 20;
-    ctx.fillStyle = '#cfc8bd';
-    ctx.font = '400 40px system-ui, sans-serif';
-    for (const l of envolver(ctx, item.descripcion, anchoTxt)) {
-      if (y > H - pad) break;
-      ctx.fillText(l, x, y); y += 56;
-    }
-    return registrar(c);
+  async function entrar(desdeAtras) {
+    // Se entra caminando por la puerta mientras los cuadros aparecen uno tras otro
+    const z0 = desdeAtras ? -LARGO / 2 + 0.6 : LARGO / 2 - 0.6;
+    const z1 = desdeAtras ? -2.2 : 2.2;
+    rig.removeAttribute('animation__mover');
+    rig.setAttribute('position', `0 0 ${z0}`);
+    rig.object3D.rotation.y = desdeAtras ? Math.PI : 0;
+    telonA(0, 900);
+    rig.setAttribute('animation__mover', { property: 'position', to: `0 0 ${z1}`, dur: 2600, easing: 'easeOutCubic' });
+    [...$('cuadros').children].forEach((ancla, k) => {
+      const c = ancla.firstElementChild;
+      c.setAttribute('animation__in', { property: 'scale', from: '0.001 0.001 0.001', to: '1 1 1', dur: 700, delay: 350 + k * 110, easing: 'easeOutBack' });
+      const halo = c.firstElementChild;
+      halo.setAttribute('animation__luz', { property: 'material.opacity', from: 0, to: 1, dur: 500, delay: 600 + k * 110 });
+    });
+    await new Promise(r => setTimeout(r, 900));
   }
 
-  const btn = {};
-  function construirDetalle() {
-    const det = document.getElementById('detalle');
-    const panel = document.createElement('a-plane');
-    panel.setAttribute('width', 2.7); panel.setAttribute('height', 1.5);
-    panel.setAttribute('material', 'shader: flat; transparent: true; side: double; color: #fff');
-    panel.classList.add('clickable');  // bloquea clics hacia los cuadros de atrás
-    det.appendChild(panel);
-    det._panel = panel;
-
-    const defs = [['ant', '‹  Anterior', -0.9], ['cerrar', 'Cerrar  ✕', 0], ['sig', 'Siguiente  ›', 0.9]];
-    for (const [k, txt, x] of defs) {
-      const b = plano(etiqueta(txt, 0.75, 0.2, { fondo: k === 'cerrar' ? 'rgba(176,141,87,.95)' : 'rgba(40,44,54,.95)' }),
-                      0.75, 0.2, { position: `${x} -0.93 0.01` });
-      b.classList.add('clickable');
-      hover(b);
-      det.appendChild(b);
-      btn[k] = b;
-    }
-    btn.cerrar.addEventListener('click', cerrar);
-    btn.ant.addEventListener('click', () => abrir((actual - 1 + items.length) % items.length));
-    btn.sig.addEventListener('click', () => abrir((actual + 1) % items.length));
+  async function irA(n) {
+    if (ocupado) return;
+    const destino = ((n % SALAS) + SALAS) % SALAS;
+    const desdeAtras = n < actual;
+    ocupado = true;
+    await telonA(1, 450);
+    limpiar();
+    actual = destino;
+    await llenar(actual);
+    $('irAnt').setAttribute('visible', true);
+    await entrar(desdeAtras);
+    ocupado = false;
   }
 
-  function abrir(i) {
-    actual = i;
-    const item = items[i];
-    if (!item.ficha) item.ficha = fichaCanvas(item);
-    const det = document.getElementById('detalle');
-    det._panel.setAttribute('material', 'src', item.ficha);
-    ubicar(det, item.angulo, 2.4, ALTURA_OJOS + 0.05);
-    det.setAttribute('visible', true);
-    det.setAttribute('scale', '0.85 0.85 0.85');
-    det.setAttribute('animation__in', { property: 'scale', to: '1 1 1', dur: 200, easing: 'easeOutQuad' });
-    activarDetalle(true);
-  }
-  function cerrar() {
-    actual = -1;
-    document.getElementById('detalle').setAttribute('visible', false);
-    activarDetalle(false);
-  }
-  function activarDetalle(on) {
-    const det = document.getElementById('detalle');
-    det.querySelectorAll('a-plane').forEach(el => el.classList.toggle('clickable', on));
-    document.querySelectorAll('[raycaster]').forEach(el => el.components.raycaster && el.components.raycaster.refreshObjects());
-  }
-
-  // ---------- VR: activar mira por mirada en celulares ----------
-  function configurarVR(escena) {
-    const mira = document.getElementById('mira');
+  // ---------- VR: mira por mirada en celular con visor ----------
+  function configurarVR() {
+    const mira = $('mira');
     escena.addEventListener('enter-vr', () => {
       document.body.classList.add('en-vr');
       if (AFRAME.utils.device.isMobile() && !AFRAME.utils.device.isMobileVR()) {
-        mira.setAttribute('visible', true);
-        mira.setAttribute('raycaster', 'enabled', true);
+        mira.setAttribute('visible', true); mira.setAttribute('raycaster', 'enabled', true);
       }
     });
     escena.addEventListener('exit-vr', () => {
       document.body.classList.remove('en-vr');
-      mira.setAttribute('visible', false);
-      mira.setAttribute('raycaster', 'enabled', false);
+      mira.setAttribute('visible', false); mira.setAttribute('raycaster', 'enabled', false);
     });
     window.addEventListener('keydown', e => {
-      if (e.key === 'Escape') cerrar();
-      if (actual >= 0 && e.key === 'ArrowRight') abrir((actual + 1) % items.length);
-      if (actual >= 0 && e.key === 'ArrowLeft') abrir((actual - 1 + items.length) % items.length);
+      if (e.key === 'ArrowRight') irA(actual + 1);
+      if (e.key === 'ArrowLeft') irA(actual - 1);
     });
   }
 
-  // ---------- inicio ----------
-  const escena = document.getElementById('escena');
   const iniciar = async () => {
-    await Promise.all(items.map(cargar));
-    construirSala();
-    construirGaleria();
-    construirDetalle();
-    activarDetalle(false);
-    configurarVR(escena);
+    estructura();
+    configurarVR();
+    ocupado = true;
+    await llenar(0);
+    await entrar(false);
+    ocupado = false;
   };
   escena.hasLoaded ? iniciar() : escena.addEventListener('loaded', iniciar);
 })();

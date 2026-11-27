@@ -2,336 +2,298 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Camporee 2026 · Memorias</title>
-<script src="camporee.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Galería</title>
+<script src="galeria_fotos.js"></script>
 <style>
-  :root {
-    --oro: #c9a46a; --oro-2: #e8cf9f; --tinta: #0d0f14; --texto: #f3efe8; --suave: #b9b2a6;
-    --ease: cubic-bezier(.22,.8,.24,1);
-  }
+  :root { --fondo: #0c0918; --oro: #ffc94a; --piel: #2b1650; --violeta: #8b5cf6; --rosa: #ec4899; --cian: #22d3ee; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--tinta); color: var(--texto);
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; -webkit-tap-highlight-color: transparent; }
-  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  html, body { margin: 0; background: radial-gradient(1200px 700px at 15% -10%, rgba(139,92,246,.28), transparent 60%), radial-gradient(900px 600px at 110% 20%, rgba(236,72,153,.18), transparent 60%), var(--fondo); background-attachment: fixed; color: #f3efe8; font-family: Georgia, 'Times New Roman', serif; }
+  body { overscroll-behavior: none; touch-action: pan-y; }
+  body.bloqueado { overflow: hidden; }
 
-  /* ---------- fondo ambiental: la foto actual desenfocada ---------- */
-  .fondo { position: fixed; inset: -60px; z-index: 0; }
-  .fondo div { position: absolute; inset: 0; background: center/cover no-repeat;
-    filter: blur(50px) saturate(1.3) brightness(.45); opacity: 0; transition: opacity 1.2s ease; transform: scale(1.1); }
-  .fondo div.on { opacity: 1; }
-  .vineta { position: fixed; inset: 0; z-index: 1; pointer-events: none;
-    background: radial-gradient(ellipse at 50% 40%, transparent 30%, rgba(5,6,9,.85) 100%); }
-  .grano { position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: .06;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-
-  /* ---------- encabezado ---------- */
-  header { position: fixed; top: 0; left: 0; right: 0; z-index: 20; display: flex; align-items: center; gap: 16px;
-    padding: calc(14px + env(safe-area-inset-top)) 22px 10px; }
-  .marca { display: flex; flex-direction: column; line-height: 1.1; min-width: 0; }
-  .marca b { font-size: 13px; letter-spacing: .28em; text-transform: uppercase; color: var(--oro); }
-  .marca span { font-size: 12px; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .capitulos { display: flex; gap: 6px; margin: 0 auto; overflow-x: auto; scrollbar-width: none; padding: 4px; }
-  .capitulos::-webkit-scrollbar { display: none; }
-  .capitulos button { padding: 8px 14px; border-radius: 999px; font-size: 13px; color: var(--suave); white-space: nowrap;
-    border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); transition: all .3s var(--ease); }
-  .capitulos button.on { color: var(--tinta); background: var(--oro); border-color: var(--oro); }
-  .herr { display: flex; gap: 6px; }
-  .icono { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
-    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); transition: background .2s; }
-  .icono:hover { background: rgba(255,255,255,.14); }
-  .icono svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-
-  /* ---------- escenario 3D ---------- */
-  .escenario { position: fixed; inset: 0; z-index: 5; perspective: 1600px; perspective-origin: 50% 42%; touch-action: pan-y; }
-  .pista { position: absolute; left: 50%; top: 42%; transform-style: preserve-3d; }
-  .tarjeta { position: absolute; left: 0; top: 0; border-radius: 14px; overflow: hidden; cursor: pointer;
-    transition: transform .9s var(--ease), opacity .9s var(--ease), filter .9s var(--ease);
-    box-shadow: 0 40px 80px -20px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.08);
-    background: #111; will-change: transform; }
-  .tarjeta .relleno { position: absolute; inset: 0; background: center/cover; filter: blur(22px) brightness(.55); transform: scale(1.2); }
-  /* contain: la foto completa siempre se ve, sin recortar caras ni carteles */
-  .tarjeta img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-  .tarjeta.activa img { animation: kenburns 9s ease-out forwards; }
-  @keyframes kenburns { from { transform: scale(1); } to { transform: scale(1.07) translate(-1%, -1%); } }
-  .tarjeta::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-    background: linear-gradient(115deg, rgba(255,255,255,.18), transparent 35%); opacity: .5; }
-  /* reflejo en el piso */
-  .tarjeta.activa { -webkit-box-reflect: below 6px linear-gradient(transparent 70%, rgba(255,255,255,.12)); }
-
-  /* ---------- ficha de información ---------- */
-  .ficha { position: fixed; z-index: 15; left: 50%; transform: translateX(-50%);
-    bottom: calc(100px + env(safe-area-inset-bottom)); width: min(680px, calc(100% - 32px)); text-align: center; pointer-events: none; }
-  .ficha .meta { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: var(--oro); }
-  .ficha .meta i { width: 28px; height: 1px; background: var(--oro); opacity: .6; }
-  .ficha h2 { margin: 8px 0 6px; font: 700 clamp(22px, 3.4vw, 38px)/1.1 Georgia, "Times New Roman", serif; letter-spacing: -.01em;
-    text-shadow: 0 2px 20px rgba(0,0,0,.6); }
-  .ficha p { margin: 0; color: var(--suave); font-size: clamp(14px, 1.6vw, 17px); line-height: 1.5; }
-  .ficha .anim { opacity: 0; transform: translateY(12px); }
-  .ficha.mostrar .anim { opacity: 1; transform: none; transition: opacity .7s var(--ease), transform .7s var(--ease); }
-  .ficha.mostrar .anim:nth-child(2) { transition-delay: .08s; }
-  .ficha.mostrar .anim:nth-child(3) { transition-delay: .16s; }
-
-  /* ---------- barra inferior ---------- */
-  .barra { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; padding: 0 22px calc(14px + env(safe-area-inset-bottom));
-    display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; }
-  .contador { font: 600 14px ui-monospace, Menlo, monospace; color: var(--suave); min-width: 70px; }
-  .contador b { color: var(--texto); font-size: 22px; }
-  .tiras { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 8px 2px; scroll-behavior: smooth; justify-self: center; max-width: 100%; }
-  .tiras::-webkit-scrollbar { display: none; }
-  .mini { flex: 0 0 auto; width: 54px; height: 54px; border-radius: 8px; overflow: hidden; position: relative; opacity: .45;
-    transition: all .35s var(--ease); outline: 2px solid transparent; outline-offset: 2px; }
-  .mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .mini.on { opacity: 1; outline-color: var(--oro); transform: translateY(-4px); }
-  .mini .prog { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: var(--oro); }
-  .controles { display: flex; gap: 6px; }
-
-  /* flechas laterales */
-  .flecha { position: fixed; top: 42%; z-index: 16; transform: translateY(-50%); width: 52px; height: 52px; border-radius: 50%;
-    display: grid; place-items: center; background: rgba(10,12,18,.5); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(8px); }
-  .flecha svg { width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-  .flecha.izq { left: 18px; } .flecha.der { right: 18px; }
-
-  /* ---------- vista mosaico ---------- */
-  .mosaico { position: fixed; inset: 0; z-index: 30; overflow-y: auto; padding: calc(80px + env(safe-area-inset-top)) 22px 40px;
-    background: rgba(8,9,13,.94); backdrop-filter: blur(14px); opacity: 0; pointer-events: none; transition: opacity .4s; }
-  .mosaico.on { opacity: 1; pointer-events: auto; }
-  .mosaico h3 { margin: 28px 0 12px; font: 600 12px system-ui; letter-spacing: .25em; text-transform: uppercase; color: var(--oro); }
-  .mosaico .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); grid-auto-rows: 140px; gap: 10px; }
-  .mosaico .grid button { position: relative; border-radius: 10px; overflow: hidden; padding: 0; }
-  .mosaico .grid button.alta { grid-row: span 2; }
-  .mosaico .grid img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s var(--ease); display: block; }
-  .mosaico .grid button:hover img { transform: scale(1.06); }
-  .mosaico .grid span { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 10px 8px; font-size: 13px; text-align: left;
-    background: linear-gradient(transparent, rgba(0,0,0,.8)); }
-  .mosaico .cerrar { position: fixed; top: calc(16px + env(safe-area-inset-top)); right: 22px; }
-
-  /* ---------- portada ---------- */
-  .portada { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; text-align: center; padding: 24px;
-    background: radial-gradient(ellipse at center, rgba(13,15,20,.6), var(--tinta) 75%); transition: opacity 1s, visibility 1s; }
-  .portada.fuera { opacity: 0; visibility: hidden; }
-  .portada .collage { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(5, 1fr); opacity: .22; z-index: -1; }
-  .portada .collage div { background: center/cover; animation: respira 8s ease-in-out infinite alternate; }
-  @keyframes respira { to { opacity: .4; transform: scale(1.04); } }
-  .portada small { letter-spacing: .4em; text-transform: uppercase; color: var(--oro); font-size: 12px; }
-  .portada h1 { margin: 0 0 34px; font: 700 clamp(44px, 9vw, 110px)/.95 Georgia, serif; letter-spacing: -.02em;
-    background: linear-gradient(180deg, #fff, var(--oro-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .portada p { margin: 0 auto 30px; color: var(--suave); max-width: 460px; font-size: 17px; }
-  .portada .ir { width: 76px; height: 76px; font-size: 26px; padding: 0 0 0 5px; border-radius: 999px; background: var(--oro); color: var(--tinta); font-weight: 700; letter-spacing: .05em;
-    box-shadow: 0 10px 40px -10px var(--oro); transition: transform .2s; }
-  .portada .ir:hover { transform: scale(1.05); }
-
-  @media (max-width: 720px) {
-    header { flex-wrap: wrap; padding-left: 14px; padding-right: 14px; }
-    .capitulos { order: 3; width: 100%; margin: 0; }
-    .flecha { display: none; }
-    .ficha { bottom: calc(104px + env(safe-area-inset-bottom)); }
-    .barra { grid-template-columns: auto 1fr; padding: 0 14px calc(10px + env(safe-area-inset-bottom)); }
-    .barra .controles { display: none; }
-    .mini { width: 44px; height: 44px; }
+  /* ---------- Álbum de entrada ---------- */
+  #album {
+    position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
+    background: radial-gradient(circle at 30% 30%, rgba(139,92,246,.45), transparent 55%), radial-gradient(circle at 75% 70%, rgba(236,72,153,.35), transparent 55%), #07050f;
+    perspective: 1600px; transition: opacity .7s ease; overflow: hidden;
+    /* ancho del libro: abierto mide el doble, así que debe caber 2× en la pantalla */
+    --w: min(44vw, 34vh, 340px); --s: 1;
   }
-  @media (prefers-reduced-motion: reduce) {
-    .tarjeta, .fondo div { transition-duration: .01s !important; }
-    .tarjeta.activa img, .portada .collage div { animation: none !important; }
+  #album.fuera { opacity: 0; pointer-events: none; }
+  .libro {
+    position: relative; width: var(--w); aspect-ratio: 3 / 4;
+    transform-style: preserve-3d; transform: rotateX(18deg) rotateZ(-4deg) scale(calc(var(--s) * .9));
+    transition: transform 1.2s cubic-bezier(.6,.05,.3,1);
+    animation: aparecer 1s ease-out both;
   }
+  @keyframes aparecer { from { opacity: 0; transform: rotateX(40deg) rotateZ(-10deg) translateY(60px) scale(calc(var(--s) * .7)); } }
+  /* en celular vertical el libro cerrado se ve más grande y se encoge al abrirse */
+  @media (max-aspect-ratio: 1/1) { #album { --s: 1.6; } }
+  .libro.abierto { transform: rotateX(0) rotateZ(0) translateX(50%) scale(1); }
+  .hoja, .tapa {
+    position: absolute; inset: 0; transform-origin: left center; transform-style: preserve-3d;
+    transition: transform 1s cubic-bezier(.5,.05,.25,1);
+  }
+  .hoja > div, .tapa > div { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 3px 10px 10px 3px; }
+  .cara-atras { transform: rotateY(180deg); }
+  .tapa .cara-frente {
+    background:
+      linear-gradient(90deg, rgba(0,0,0,.45), transparent 9%),
+      repeating-linear-gradient(45deg, rgba(255,255,255,.025) 0 2px, transparent 2px 5px),
+      var(--piel);
+    box-shadow: inset 0 0 0 10px rgba(0,0,0,.15), inset 0 0 0 12px var(--oro), inset 0 0 40px rgba(0,0,0,.6), 0 30px 60px rgba(0,0,0,.6);
+    display: grid; place-items: center;
+  }
+  .tapa .marco {
+    width: 58%; aspect-ratio: 1; border: 3px solid var(--oro); padding: 6px; background: #0a0614;
+    box-shadow: 0 4px 14px rgba(0,0,0,.6);
+  }
+  .tapa .marco img { width: 100%; height: 100%; object-fit: cover; display: block; filter: sepia(.25); }
+  .tapa .nombre { position: absolute; bottom: 12%; width: 100%; text-align: center; color: var(--oro);
+                  font-size: calc(var(--w) * .085); letter-spacing: .25em; text-shadow: 0 1px 0 #000; }
+  .cara-atras, .papel { background: #f7f1ff; box-shadow: inset 12px 0 20px rgba(0,0,0,.18); }
+  .papel { display: grid; grid-template-columns: 1fr 1fr; gap: 6%; padding: 10% 8%; align-content: center; }
+  .papel img { width: 100%; aspect-ratio: 1; object-fit: cover; border: calc(var(--w) * .015) solid #fff; box-shadow: 0 3px 8px rgba(0,0,0,.35); }
+  .logo-pag { display: grid; place-items: center; padding: 12%; background: #0d0d0d; box-shadow: inset 12px 0 20px rgba(0,0,0,.5); }
+  .logo-pag img { width: 100%; aspect-ratio: auto; border: 0; box-shadow: none; transform: none !important; }
+  #volador { position: fixed; z-index: 60; object-fit: cover; border-radius: 3px; pointer-events: none; box-shadow: 0 0 0 3px var(--oro), 0 0 50px rgba(236,72,153,.6), 0 0 90px rgba(139,92,246,.5); }
+  .papel img:nth-child(odd) { transform: rotate(-3deg); } .papel img:nth-child(even) { transform: rotate(2.5deg); }
+  .fondo-libro { position: absolute; inset: 0; transform: translateX(-100%); background: var(--piel); border-radius: 10px 3px 3px 10px;
+                 box-shadow: 0 30px 60px rgba(0,0,0,.6); }
+  .abierto .tapa, .hoja.pasada { transform: rotateY(-180deg); }
+
+  /* ---------- Mosaico ---------- */
+  header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between;
+           padding: calc(10px + env(safe-area-inset-top)) 14px 10px; background: linear-gradient(rgba(12,9,24,.92) 60%, transparent); backdrop-filter: blur(6px); }
+  header h1 { margin: 0; font-weight: 700; font-size: 24px; letter-spacing: .2em; background: linear-gradient(90deg, var(--oro), var(--rosa), var(--violeta)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .zoom-btns { display: flex; gap: 6px; }
+  .zoom-btns button { width: 38px; height: 38px; border-radius: 50%; border: 0; background: linear-gradient(135deg, var(--violeta), var(--rosa));
+                      color: #fff; box-shadow: 0 4px 14px rgba(236,72,153,.35); font-size: 20px; line-height: 1; cursor: pointer; }
+  #mosaico { display: grid; grid-template-columns: repeat(var(--cols, 3), 1fr); gap: var(--gap, 4px); padding: 0 var(--gap, 4px) 40px; }
+  #mosaico img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; border-radius: 3px; background: linear-gradient(135deg, #24164a, #3a1838);
+                 cursor: zoom-in; will-change: transform; opacity: 0; transition: opacity .4s; }
+  #mosaico img.listo { opacity: 1; }
+  @media (hover: hover) { #mosaico img:hover { outline: 2px solid var(--rosa); outline-offset: -2px; box-shadow: 0 0 24px rgba(236,72,153,.5); } }
+
+  /* ---------- Visor ---------- */
+  #visor { position: fixed; inset: 0; z-index: 40; background: radial-gradient(circle at 50% 50%, rgba(43,22,80,.96), rgba(7,5,15,.98)); display: none; touch-action: none; }
+  #visor.on { display: block; animation: fadein .25s; }
+  @keyframes fadein { from { opacity: 0; } }
+  #visor img { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; object-fit: contain;
+               transition: transform .25s ease; user-select: none; -webkit-user-drag: none; }
+  #visor button { position: absolute; z-index: 2; width: 44px; height: 44px; border-radius: 50%; border: 0;
+                  background: linear-gradient(135deg, rgba(139,92,246,.7), rgba(236,72,153,.7)); color: #fff; font-size: 22px; cursor: pointer; }
+  #cerrar { top: calc(12px + env(safe-area-inset-top)); right: 12px; }
+  #ant { left: 12px; top: 50%; transform: translateY(-50%); } #sig { right: 12px; top: 50%; transform: translateY(-50%); }
+  @media (hover: none) { #ant, #sig { display: none; } }
 </style>
 </head>
-<body>
-  <div class="fondo"><div></div><div></div></div>
-  <div class="vineta"></div>
-  <div class="grano"></div>
+<body class="bloqueado">
 
-  <header>
-    <div class="marca"><b id="tTitulo"></b></div>
-    <nav class="capitulos" id="capitulos"></nav>
-    <div class="herr">
-      <button class="icono" id="btnMosaico" title="Ver todas (M)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button>
-      <button class="icono" id="btnPantalla" title="Pantalla completa (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-    </div>
-  </header>
-
-  <main class="escenario" id="escenario"><div class="pista" id="pista"></div></main>
-
-  <button class="flecha izq" id="prev" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-  <button class="flecha der" id="next" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-
-  <section class="ficha" id="ficha" aria-live="polite">
-    <div class="meta anim"><i></i><span id="fCap"></span><i></i></div>
-    <h2 class="anim" id="fTit"></h2>
-  </section>
-
-  <footer class="barra">
-    <div class="contador"><b id="cNum">01</b> / <span id="cTot">20</span></div>
-    <div class="tiras" id="tiras"></div>
-    <div class="controles">
-      <button class="icono" id="btnPlay" title="Reproducir / pausar (espacio)"><svg viewBox="0 0 24 24" id="icoPlay"></svg></button>
-    </div>
-  </footer>
-
-  <div class="mosaico" id="mosaico">
-    <button class="icono cerrar" id="btnCerrarMosaico" title="Cerrar (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    <div id="mosaicoCont"></div>
-  </div>
-
-  <div class="portada" id="portada">
-    <div class="collage" id="collage"></div>
-    <div>
-      <h1 id="pTitulo"></h1>
-      <button class="ir" id="btnIr">▶</button>
+<div id="album">
+  <div class="libro" id="libro">
+    <div class="fondo-libro"></div>
+    <div class="hoja" style="z-index:1"><div class="papel logo-pag"><img id="logoPag" alt=""></div></div>
+    <div class="hoja" id="h2" style="z-index:2"><div class="papel cara-frente" id="p2"></div><div class="cara-atras"></div></div>
+    <div class="hoja" id="h1" style="z-index:3"><div class="papel cara-frente" id="p1"></div><div class="cara-atras"></div></div>
+    <div class="tapa" style="z-index:4">
+      <div class="cara-frente"><div class="marco"><img id="portada" alt=""></div><div class="nombre">GALERÍA</div></div>
+      <div class="cara-atras"></div>
     </div>
   </div>
+</div>
+
+<header>
+  <h1>Galería</h1>
+  <div class="zoom-btns"><button id="menos" aria-label="Alejar">−</button><button id="mas" aria-label="Acercar">+</button></div>
+</header>
+<main id="mosaico"></main>
+
+<div id="visor">
+  <img id="grande" alt="">
+  <button id="cerrar" aria-label="Cerrar">✕</button>
+  <button id="ant" aria-label="Anterior">‹</button>
+  <button id="sig" aria-label="Siguiente">›</button>
+</div>
 
 <script>
 (() => {
-  const D = window.CAMPOREE, F = D.fotos, N = F.length;
-  const DUR = 6500;                 // ms por foto en reproducción automática
+  const F = (window.GALERIA || []).map(([src]) => ({ src, min: src.replace('galeria_web/', 'galeria_web/min/') }));
   const $ = id => document.getElementById(id);
-  const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let i = 0, play = false, t0 = 0, raf = 0, fondoAlt = 0;
+  const espera = ms => new Promise(r => setTimeout(r, ms));
 
-  // ---------- textos ----------
-  $('tTitulo').textContent = D.titulo; 
-  $('pTitulo').textContent = D.titulo; 
-  $('cTot').textContent = String(N).padStart(2, '0');
-  document.title = D.titulo + ' · Memorias';
+  // ---------- álbum de entrada ----------
+  const azar = n => Array.from({ length: n }, () => F[Math.floor(Math.random() * F.length)].min);
+  $('portada').src = F[0].min;   // portada: logo de Panteras
+  $('logoPag').src = F[0].src;
+  for (const id of ['p1', 'p2']) $(id).innerHTML = azar(4).map(s => `<img src="${s}" alt="">`).join('');
 
-  // ---------- capítulos ----------
-  const caps = [...new Set(F.map(f => f.capitulo))];
-  caps.forEach(c => {
-    const b = document.createElement('button'); b.textContent = c; b.dataset.cap = c;
-    b.onclick = () => ir(F.findIndex(f => f.capitulo === c));
-    $('capitulos').appendChild(b);
-  });
+  // Vuela una imagen de un rectángulo a otro (Web Animations)
+  function volar(el, de, a, dur, easing) {
+    return el.animate([
+      { left: de.left + 'px', top: de.top + 'px', width: de.width + 'px', height: de.height + 'px', borderRadius: de.r || '3px' },
+      { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px', borderRadius: a.r || '3px' }
+    ], { duration: dur, easing, fill: 'forwards' }).finished;
+  }
+  async function abrirAlbum() {
+    const libro = $('libro');
+    await espera(1100);
+    libro.classList.add('abierto');           // se abre la tapa
+    await espera(1200);
+    $('h1').classList.add('pasada');          // pasan las hojas
+    await espera(550);
+    $('h2').classList.add('pasada');          // queda a la vista la página del logo
+    await espera(1300);
 
-  // ---------- tarjetas 3D y miniaturas ----------
-  const tarjetas = F.map((f, k) => {
-    const el = document.createElement('div'); el.className = 'tarjeta';
-    el.innerHTML = `<div class="relleno" style="background-image:url('${f.foto}')"></div><img alt="" decoding="async" loading="${k < 4 ? 'eager' : 'lazy'}">`;
-    const img = el.querySelector('img'); img.src = f.foto; img.alt = f.titulo;
-    img.onload = () => { f.ar = img.naturalWidth / img.naturalHeight; colocar(); };
-    el.onclick = () => k === i ? alternarPlay() : ir(k);
-    $('pista').appendChild(el); return el;
-  });
-  const minis = F.map((f, k) => {
-    const b = document.createElement('button'); b.className = 'mini'; b.title = f.titulo;
-    b.innerHTML = `<img src="${f.foto}" alt="" loading="lazy"><div class="prog"></div>`;
-    b.onclick = () => ir(k); $('tiras').appendChild(b); return b;
-  });
+    // El logo se despega de la página, crece al centro y luego se acomoda como primera foto del mosaico
+    const logo = $('logoPag');
+    const r0 = logo.getBoundingClientRect();
+    const v = document.createElement('img');
+    v.id = 'volador'; v.src = F[0].src;
+    Object.assign(v.style, { left: r0.left + 'px', top: r0.top + 'px', width: r0.width + 'px', height: r0.height + 'px' });
+    document.body.appendChild(v);
+    logo.style.visibility = 'hidden';
+    $('album').classList.add('fuera');
+    const lado = Math.min(innerWidth * .78, innerHeight * .6);
+    const centro = { left: (innerWidth - lado) / 2, top: (innerHeight - lado) / 2, width: lado, height: lado, r: '50%' };
+    await volar(v, r0, centro, 900, 'cubic-bezier(.3,.8,.3,1)');
+    await espera(500);
 
-  // Coloca cada tarjeta en el arco 3D según su distancia a la activa
-  function colocar() {
-    const vw = innerWidth, vh = innerHeight, movil = vw < 720;
-    const altoMax = vh * (movil ? .46 : .54), anchoMax = vw * (movil ? .86 : .56);
-    tarjetas.forEach((el, k) => {
-      let d = k - i; if (d > N / 2) d -= N; if (d < -N / 2) d += N;   // ciclo infinito
-      const ar = F[k].ar || 4 / 3;
-      let h = altoMax, w = h * ar; if (w > anchoMax) { w = anchoMax; h = w / ar; }
-      const a = Math.abs(d), s = Math.sign(d);
-      const paso = movil ? vw * .62 : Math.min(vw * .3, 420);
-      const x = d === 0 ? 0 : s * (paso * .75 + (a - 1) * paso * .42);
-      const z = -a * 260, ry = -s * Math.min(a, 1) * 42;
-      el.style.width = w + 'px'; el.style.height = h + 'px';
-      el.style.transform = `translate(-50%,-50%) translate3d(${x}px,0,${z}px) rotateY(${ry}deg)`;
-      el.style.opacity = a > 3 ? 0 : 1 - a * .18;
-      el.style.filter = a ? `brightness(${1 - a * .22}) saturate(${1 - a * .2})` : 'none';
-      el.style.zIndex = 100 - a;
-      el.style.pointerEvents = a > 3 ? 'none' : 'auto';
-      el.classList.toggle('activa', d === 0);
+    document.body.classList.remove('bloqueado');
+    scrollTo(0, 0);
+    const primera = imgs[0];
+    primera.style.visibility = 'hidden';
+    revelar(1);
+    await volar(v, { ...centro, r: '50%' }, primera.getBoundingClientRect(), 750, 'cubic-bezier(.6,0,.25,1)');
+    primera.style.visibility = '';
+    v.remove();
+    $('album').remove();
+  }
+  function revelar(desde = 0) {
+    // Las demás fotos aparecen en cascada alrededor del logo
+    const alto = innerHeight;
+    imgs.forEach((im, i) => {
+      if (i < desde || im.getBoundingClientRect().top > alto) return;
+      im.animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+                 { duration: 550, delay: 250 + i * 22, easing: 'cubic-bezier(.2,.8,.3,1.15)', fill: 'backwards' });
     });
-  }
-
-  function ir(k) {
-    i = (k + N) % N;
-    const f = F[i];
-    colocar();
-    // fondo con fundido cruzado
-    const capas = document.querySelectorAll('.fondo div');
-    fondoAlt ^= 1; capas[fondoAlt].style.backgroundImage = `url('${f.foto}')`;
-    capas[fondoAlt].classList.add('on'); capas[fondoAlt ^ 1].classList.remove('on');
-    // ficha
-    const fi = $('ficha'); fi.classList.remove('mostrar'); void fi.offsetWidth;
-    $('fCap').textContent = f.capitulo; $('fTit').textContent = f.titulo; 
-    fi.classList.add('mostrar');
-    $('cNum').textContent = String(i + 1).padStart(2, '0');
-    document.querySelectorAll('.capitulos button').forEach(b => b.classList.toggle('on', b.dataset.cap === f.capitulo));
-    minis.forEach((m, k) => { m.classList.toggle('on', k === i); m.querySelector('.prog').style.width = '0'; });
-    minis[i].scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-    // precargar vecinas
-    [1, 2, -1].forEach(o => { const im = new Image(); im.src = F[(i + o + N) % N].foto; });
-    t0 = performance.now();
-  }
-
-  // ---------- reproducción automática ----------
-  const ICO_PLAY = '<path d="M7 4l13 8-13 8z"/>', ICO_PAUSA = '<path d="M7 4v16M17 4v16"/>';
-  function alternarPlay(v = !play) {
-    play = v; $('icoPlay').innerHTML = play ? ICO_PAUSA : ICO_PLAY; t0 = performance.now();
-    cancelAnimationFrame(raf); if (play) raf = requestAnimationFrame(tick);
-  }
-  function tick(now) {
-    const p = (now - t0) / DUR;
-    minis[i].querySelector('.prog').style.width = Math.min(p, 1) * 100 + '%';
-    if (p >= 1) ir(i + 1);
-    if (play) raf = requestAnimationFrame(tick);
   }
 
   // ---------- mosaico ----------
-  caps.forEach(c => {
-    const h = document.createElement('h3'); h.textContent = c;
-    const g = document.createElement('div'); g.className = 'grid';
-    F.forEach((f, k) => {
-      if (f.capitulo !== c) return;
-      const b = document.createElement('button');
-      b.innerHTML = `<img src="${f.foto}" alt="" loading="lazy"><span></span>`;
-      b.querySelector('span').textContent = f.titulo;
-      b.querySelector('img').onload = e => { if (e.target.naturalHeight > e.target.naturalWidth) b.classList.add('alta'); };
-      b.onclick = () => { mosaico(false); ir(k); };
-      g.appendChild(b);
-    });
-    $('mosaicoCont').append(h, g);
+  const mosaico = $('mosaico');
+  const COLS = [1, 2, 3, 4, 5, 6, 8, 10, 12];
+  let nivel = Math.max(0, COLS.indexOf(innerWidth > 900 ? 6 : 3));
+  const imgs = F.map((f, i) => {
+    const im = new Image();
+    im.alt = ''; im.loading = 'lazy'; im.decoding = 'async';
+    im.onload = () => im.classList.add('listo');
+    im.dataset.i = i;
+    mosaico.appendChild(im);
+    return im;
   });
-  function mosaico(v) { $('mosaico').classList.toggle('on', v); if (v) alternarPlay(false); }
+  function cargarSrc(im) {
+    const f = F[im.dataset.i];
+    const nuevo = COLS[nivel] <= 2 ? f.src : f.min;   // con pocas columnas usa la versión grande
+    if (im.getAttribute('src') !== nuevo) im.src = nuevo;
+  }
+  function aplicarCols() {
+    mosaico.style.setProperty('--cols', COLS[nivel]);
+    mosaico.style.setProperty('--gap', COLS[nivel] >= 8 ? '2px' : '4px');
+  }
+  aplicarCols();
+  imgs.forEach(cargarSrc);
 
-  // ---------- portada ----------
-  F.slice(0, 10).forEach(f => { const d = document.createElement('div'); d.style.backgroundImage = `url('${f.foto}')`; d.style.animationDelay = Math.random() * -8 + 's'; $('collage').appendChild(d); });
-  $('btnIr').onclick = () => { $('portada').classList.add('fuera'); alternarPlay(!reducido); };
 
-  // ---------- controles ----------
-  $('prev').onclick = () => ir(i - 1);
-  $('next').onclick = () => ir(i + 1);
-  $('btnPlay').onclick = () => alternarPlay();
-  $('btnMosaico').onclick = () => mosaico(true);
-  $('btnCerrarMosaico').onclick = () => mosaico(false);
-  $('btnPantalla').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
-  addEventListener('keydown', e => {
-    if (e.key === 'ArrowRight') ir(i + 1);
-    else if (e.key === 'ArrowLeft') ir(i - 1);
-    else if (e.key === ' ') { e.preventDefault(); alternarPlay(); }
-    else if (e.key.toLowerCase() === 'f') $('btnPantalla').click();
-    else if (e.key.toLowerCase() === 'm') mosaico(!$('mosaico').classList.contains('on'));
-    else if (e.key === 'Escape') mosaico(false);
-    else if (e.key === 'Enter' && !$('portada').classList.contains('fuera')) $('btnIr').click();
-  });
-  // deslizar con el dedo
-  let x0 = null;
-  $('escenario').addEventListener('pointerdown', e => { x0 = e.clientX; });
-  $('escenario').addEventListener('pointerup', e => {
-    if (x0 === null) return; const dx = e.clientX - x0; x0 = null;
-    if (Math.abs(dx) > 40) { ir(i + (dx < 0 ? 1 : -1)); alternarPlay(false); }
-  });
-  // rueda / trackpad
-  let ruedaT = 0;
-  addEventListener('wheel', e => {
-    if ($('mosaico').classList.contains('on')) return;
-    const now = Date.now(); if (now - ruedaT < 500) return;
-    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-    if (Math.abs(d) > 15) { ruedaT = now; ir(i + Math.sign(d)); }
+  // Cambiar columnas animando cada foto desde su lugar anterior (se van acomodando)
+  function cambiarNivel(d, foco) {
+    const n = Math.min(COLS.length - 1, Math.max(0, nivel + d));
+    if (n === nivel) return;
+    const ancla = foco || imgs.find(im => im.getBoundingClientRect().bottom > 80) || imgs[0];
+    const antesAncla = ancla.getBoundingClientRect().top;
+    const visibles = imgs.filter(im => { const r = im.getBoundingClientRect(); return r.bottom > -200 && r.top < innerHeight + 200; });
+    const antes = new Map(visibles.map(im => [im, im.getBoundingClientRect()]));
+    nivel = n;
+    aplicarCols();
+    scrollBy(0, ancla.getBoundingClientRect().top - antesAncla);   // mantiene la foto de referencia en su lugar
+    for (const [im, a] of antes) {
+      const b = im.getBoundingClientRect();
+      if (b.bottom < -200 || b.top > innerHeight + 200) continue;
+      im.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width})`, transformOrigin: '0 0' },
+                  { transform: 'none', transformOrigin: '0 0' }], { duration: 420, easing: 'cubic-bezier(.3,.7,.2,1)' });
+    }
+    imgs.forEach(cargarSrc);
+  }
+  $('mas').onclick = () => cambiarNivel(-1);
+  $('menos').onclick = () => cambiarNivel(1);
+
+  // Pellizco con dos dedos (celular) y Ctrl + rueda / trackpad (computadora)
+  let pinch = null;
+  mosaico.addEventListener('touchstart', e => {
+    if (e.touches.length === 2) {
+      const [a, b] = e.touches;
+      pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+                foco: document.elementFromPoint((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2) };
+    }
   }, { passive: true });
-  // pausar si la pestaña se oculta
-  document.addEventListener('visibilitychange', () => { if (document.hidden) alternarPlay(false); });
-  addEventListener('resize', colocar);
+  mosaico.addEventListener('touchmove', e => {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    const [a, b] = e.touches;
+    const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    const r = d / pinch.d;
+    const foco = pinch.foco && pinch.foco.tagName === 'IMG' ? pinch.foco : null;
+    if (r > 1.35) { cambiarNivel(-1, foco); pinch.d = d; }
+    else if (r < 0.74) { cambiarNivel(1, foco); pinch.d = d; }
+  }, { passive: false });
+  mosaico.addEventListener('touchend', () => { pinch = null; });
+  let acum = 0;
+  addEventListener('wheel', e => {
+    if (!e.ctrlKey || $('visor').classList.contains('on')) return;
+    e.preventDefault();
+    acum += e.deltaY;
+    if (Math.abs(acum) > 60) { cambiarNivel(acum > 0 ? 1 : -1, e.target.tagName === 'IMG' ? e.target : null); acum = 0; }
+  }, { passive: false });
 
-  $('icoPlay').innerHTML = ICO_PLAY;
-  ir(0);
+  // ---------- visor de una foto ----------
+  const visor = $('visor'), grande = $('grande');
+  let actual = -1, escala = 1;
+  function abrir(i) {
+    actual = (i + F.length) % F.length;
+    escala = 1; grande.style.transform = '';
+    grande.src = F[actual].min;                     // muestra rápido la miniatura…
+    const hd = new Image(); hd.onload = () => { if (F[actual].src === hd.getAttribute('src')) grande.src = hd.src; };
+    hd.src = F[actual].src;                          // …y luego la versión grande
+    visor.classList.add('on');
+    document.body.classList.add('bloqueado');
+  }
+  function cerrar() { visor.classList.remove('on'); document.body.classList.remove('bloqueado'); }
+  mosaico.addEventListener('click', e => { if (e.target.tagName === 'IMG') abrir(+e.target.dataset.i); });
+  $('cerrar').onclick = cerrar;
+  $('ant').onclick = () => abrir(actual - 1);
+  $('sig').onclick = () => abrir(actual + 1);
+  addEventListener('keydown', e => {
+    if (!visor.classList.contains('on')) return;
+    if (e.key === 'Escape') cerrar();
+    if (e.key === 'ArrowRight') abrir(actual + 1);
+    if (e.key === 'ArrowLeft') abrir(actual - 1);
+  });
+  // Deslizar para cambiar de foto, doble toque para acercar
+  let t0 = null, ultimoToque = 0;
+  visor.addEventListener('touchstart', e => { if (e.touches.length === 1) t0 = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { passive: true });
+  visor.addEventListener('touchend', e => {
+    if (!t0) return;
+    const t = e.changedTouches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y;
+    t0 = null;
+    if (escala === 1 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) return abrir(actual + (dx < 0 ? 1 : -1));
+    if (escala === 1 && dy > 90) return cerrar();
+    const ahora = Date.now();
+    if (ahora - ultimoToque < 300) { escala = escala === 1 ? 2.2 : 1; grande.style.transform = `scale(${escala})`; }
+    ultimoToque = ahora;
+  });
+  grande.addEventListener('dblclick', () => { escala = escala === 1 ? 2.2 : 1; grande.style.transform = `scale(${escala})`; });
+
+  abrirAlbum();
 })();
 </script>
 </body>

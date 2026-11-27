@@ -5,8 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Insumos en AR</title>
   <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
-  <script src="insumos.js"></script>
-  <script src="camporee.js"></script>
+  <script src="galeria_fotos.js"></script>
   <style>
     html { background: #000; }
     /* body transparente: si tuviera fondo, taparía el video de la cámara */
@@ -55,7 +54,7 @@
     <button id="btnXR" class="secundario" hidden>AR completo (caminar entre las fotos)</button>
     <p id="error"></p>
     <p id="aviso"></p>
-    <a href="galeria.html" style="color:#b08d57;font-size:14px">Ver la galería virtual (sin cámara)</a>
+    <a href="galeria.html" style="color:#b08d57;font-size:14px">Ver la galería virtual (VR)</a>
     <a href="carrusel.html" style="color:#b08d57;font-size:14px">Memorias del Camporee 2026</a>
   </div>
 
@@ -84,8 +83,11 @@
   const ALTURA = 1.5;      // altura de las fotos (m)
   const ANCHO_MAX = 1.1, ALTO_MAX = 1.1;
   // Fotos del Camporee + insumos, todas en el mismo círculo
-  const items = [...((window.CAMPOREE && window.CAMPOREE.fotos) || []), ...(window.INSUMOS || [])]
-    .map((d, i) => ({ ...d, i }));
+  // Carrusel: 16 fotos repartidas a lo largo de toda la colección, sin texto
+  const todas = window.GALERIA || [];
+  const N = Math.min(16, todas.length);
+  const items = Array.from({ length: N }, (_, k) => todas[Math.floor(k * todas.length / N)])
+    .map(([foto], i) => ({ foto, titulo: '', descripcion: '', i }));
   // El radio crece con la cantidad de fotos para que no se encimen (~1.5 m de arco por foto)
   const RADIO = Math.max(2.2, items.length * 1.5 / (2 * Math.PI));
   let cid = 0;
@@ -219,6 +221,7 @@
     });
   }
   function ponerTarjeta(item, abierta) {
+    if (!item.titulo) { item.info.setAttribute('visible', false); item.infoAtras.setAttribute('visible', false); return; }
     const [src, prop] = tarjeta(item, abierta);
     const ancho = Math.max(item.wFoto, 0.9), alto = ancho * prop;
     const y = (item.hFoto / 2) + 0.08 + alto / 2;   // arriba del cuadro, para no chocar con el poste

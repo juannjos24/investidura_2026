@@ -1,0 +1,8 @@
+# Originales pesados (432 MB, videos de hasta 57 MB): no se suben.
+# La web usa las copias optimizadas de galeria_web/
+fotos/
+*.mp4
+*.mov
+
+# Enlace a otro proyecto
+el_conquistador
