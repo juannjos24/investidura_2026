@@ -2,125 +2,299 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Camporee 2026 · AR</title>
-<script src="insumos.js"></script>
-<script src="camporee.js"></script>
-<script type="importmap">
-  { "imports": {
-      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-  } }
-</script>
-<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Galería</title>
+<script src="galeria_fotos.js"></script>
 <style>
-  :root { --oro: #c9a46a; --tinta: #0d0f14; }
-  html, body { margin: 0; height: 100%; background: var(--tinta); color: #f3efe8; font-family: system-ui, sans-serif; overflow: hidden; }
-  model-viewer { width: 100%; height: 100%; background: radial-gradient(ellipse at 50% 35%, #232733, var(--tinta) 75%); }
-  .ar { position: absolute; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); transform: translateX(-50%);
-    display: flex; align-items: center; gap: 10px; padding: 16px 30px; border: 0; border-radius: 999px; white-space: nowrap;
-    background: var(--oro); color: var(--tinta); font: 700 17px system-ui; box-shadow: 0 10px 40px -10px var(--oro); }
-  .ar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
-  .cargando { position: fixed; inset: 0; display: grid; place-items: center; z-index: 5; background: var(--tinta); transition: opacity .6s; }
-  .cargando.fuera { opacity: 0; pointer-events: none; }
-  .anillo { width: 54px; height: 54px; border-radius: 50%; border: 3px solid rgba(255,255,255,.1); border-top-color: var(--oro); animation: g 1s linear infinite; }
-  @keyframes g { to { transform: rotate(360deg); } }
-  .barra { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: center; z-index: 4; pointer-events: none; }
-  .barra b { font: 600 12px system-ui; letter-spacing: .3em; text-transform: uppercase; color: var(--oro); }
-  .barra a { pointer-events: auto; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
-    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); color: #fff; }
-  .barra a svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
-  .sinar { position: fixed; bottom: calc(36px + env(safe-area-inset-bottom)); width: 100%; text-align: center; color: #9a948a; font-size: 14px; }
+  :root { --fondo: #0c0918; --oro: #ffc94a; --piel: #2b1650; --violeta: #8b5cf6; --rosa: #ec4899; --cian: #22d3ee; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: radial-gradient(1200px 700px at 15% -10%, rgba(139,92,246,.28), transparent 60%), radial-gradient(900px 600px at 110% 20%, rgba(236,72,153,.18), transparent 60%), var(--fondo); background-attachment: fixed; color: #f3efe8; font-family: Georgia, 'Times New Roman', serif; }
+  body { overscroll-behavior: none; touch-action: pan-y; }
+  body.bloqueado { overflow: hidden; }
+
+  /* ---------- Álbum de entrada ---------- */
+  #album {
+    position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
+    background: radial-gradient(circle at 30% 30%, rgba(139,92,246,.45), transparent 55%), radial-gradient(circle at 75% 70%, rgba(236,72,153,.35), transparent 55%), #07050f;
+    perspective: 1600px; transition: opacity .7s ease; overflow: hidden;
+    /* ancho del libro: abierto mide el doble, así que debe caber 2× en la pantalla */
+    --w: min(44vw, 34vh, 340px); --s: 1;
+  }
+  #album.fuera { opacity: 0; pointer-events: none; }
+  .libro {
+    position: relative; width: var(--w); aspect-ratio: 3 / 4;
+    transform-style: preserve-3d; transform: rotateX(18deg) rotateZ(-4deg) scale(calc(var(--s) * .9));
+    transition: transform 1.2s cubic-bezier(.6,.05,.3,1);
+    animation: aparecer 1s ease-out both;
+  }
+  @keyframes aparecer { from { opacity: 0; transform: rotateX(40deg) rotateZ(-10deg) translateY(60px) scale(calc(var(--s) * .7)); } }
+  /* en celular vertical el libro cerrado se ve más grande y se encoge al abrirse */
+  @media (max-aspect-ratio: 1/1) { #album { --s: 1.6; } }
+  .libro.abierto { transform: rotateX(0) rotateZ(0) translateX(50%) scale(1); }
+  .hoja, .tapa {
+    position: absolute; inset: 0; transform-origin: left center; transform-style: preserve-3d;
+    transition: transform 1s cubic-bezier(.5,.05,.25,1);
+  }
+  .hoja > div, .tapa > div { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 3px 10px 10px 3px; }
+  .cara-atras { transform: rotateY(180deg); }
+  .tapa .cara-frente {
+    background:
+      linear-gradient(90deg, rgba(0,0,0,.45), transparent 9%),
+      repeating-linear-gradient(45deg, rgba(255,255,255,.025) 0 2px, transparent 2px 5px),
+      var(--piel);
+    box-shadow: inset 0 0 0 10px rgba(0,0,0,.15), inset 0 0 0 12px var(--oro), inset 0 0 40px rgba(0,0,0,.6), 0 30px 60px rgba(0,0,0,.6);
+    display: grid; place-items: center;
+  }
+  .tapa .marco {
+    width: 58%; aspect-ratio: 1; border: 3px solid var(--oro); padding: 6px; background: #0a0614;
+    box-shadow: 0 4px 14px rgba(0,0,0,.6);
+  }
+  .tapa .marco img { width: 100%; height: 100%; object-fit: cover; display: block; filter: sepia(.25); }
+  .tapa .nombre { position: absolute; bottom: 12%; width: 100%; text-align: center; color: var(--oro);
+                  font-size: calc(var(--w) * .085); letter-spacing: .25em; text-shadow: 0 1px 0 #000; }
+  .cara-atras, .papel { background: #f7f1ff; box-shadow: inset 12px 0 20px rgba(0,0,0,.18); }
+  .papel { display: grid; grid-template-columns: 1fr 1fr; gap: 6%; padding: 10% 8%; align-content: center; }
+  .papel img { width: 100%; aspect-ratio: 1; object-fit: cover; border: calc(var(--w) * .015) solid #fff; box-shadow: 0 3px 8px rgba(0,0,0,.35); }
+  .logo-pag { display: grid; place-items: center; padding: 12%; background: #0d0d0d; box-shadow: inset 12px 0 20px rgba(0,0,0,.5); }
+  .logo-pag img { width: 100%; aspect-ratio: auto; border: 0; box-shadow: none; transform: none !important; }
+  #volador { position: fixed; z-index: 60; object-fit: cover; border-radius: 3px; pointer-events: none; box-shadow: 0 0 0 3px var(--oro), 0 0 50px rgba(236,72,153,.6), 0 0 90px rgba(139,92,246,.5); }
+  .papel img:nth-child(odd) { transform: rotate(-3deg); } .papel img:nth-child(even) { transform: rotate(2.5deg); }
+  .fondo-libro { position: absolute; inset: 0; transform: translateX(-100%); background: var(--piel); border-radius: 10px 3px 3px 10px;
+                 box-shadow: 0 30px 60px rgba(0,0,0,.6); }
+  .abierto .tapa, .hoja.pasada { transform: rotateY(-180deg); }
+
+  /* ---------- Mosaico ---------- */
+  header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between;
+           padding: calc(10px + env(safe-area-inset-top)) 14px 10px; background: linear-gradient(rgba(12,9,24,.92) 60%, transparent); backdrop-filter: blur(6px); }
+  header h1 { margin: 0; font-weight: 700; font-size: 24px; letter-spacing: .2em; background: linear-gradient(90deg, var(--oro), var(--rosa), var(--violeta)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .zoom-btns { display: flex; gap: 6px; }
+  .zoom-btns button { width: 38px; height: 38px; border-radius: 50%; border: 0; background: linear-gradient(135deg, var(--violeta), var(--rosa));
+                      color: #fff; box-shadow: 0 4px 14px rgba(236,72,153,.35); font-size: 20px; line-height: 1; cursor: pointer; }
+  #mosaico { display: grid; grid-template-columns: repeat(var(--cols, 3), 1fr); gap: var(--gap, 4px); padding: 0 var(--gap, 4px) 40px; }
+  #mosaico img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; border-radius: 3px; background: linear-gradient(135deg, #24164a, #3a1838);
+                 cursor: zoom-in; will-change: transform; opacity: 0; transition: opacity .4s; }
+  #mosaico img.listo { opacity: 1; }
+  @media (hover: hover) { #mosaico img:hover { outline: 2px solid var(--rosa); outline-offset: -2px; box-shadow: 0 0 24px rgba(236,72,153,.5); } }
+
+  /* ---------- Visor ---------- */
+  #visor { position: fixed; inset: 0; z-index: 40; background: radial-gradient(circle at 50% 50%, rgba(43,22,80,.96), rgba(7,5,15,.98)); display: none; touch-action: none; }
+  #visor.on { display: block; animation: fadein .25s; }
+  @keyframes fadein { from { opacity: 0; } }
+  #visor img { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; object-fit: contain;
+               transition: transform .25s ease; user-select: none; -webkit-user-drag: none; }
+  #visor button { position: absolute; z-index: 2; width: 44px; height: 44px; border-radius: 50%; border: 0;
+                  background: linear-gradient(135deg, rgba(139,92,246,.7), rgba(236,72,153,.7)); color: #fff; font-size: 22px; cursor: pointer; }
+  #cerrar { top: calc(12px + env(safe-area-inset-top)); right: 12px; }
+  #ant { left: 12px; top: 50%; transform: translateY(-50%); } #sig { right: 12px; top: 50%; transform: translateY(-50%); }
+  @media (hover: none) { #ant, #sig { display: none; } }
 </style>
 </head>
-<body>
-  <div class="barra">
-    <b>Camporee 2026</b>
-    <a href="carrusel.html" title="Galería"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></a>
+<body class="bloqueado">
+
+<div id="album">
+  <div class="libro" id="libro">
+    <div class="fondo-libro"></div>
+    <div class="hoja" style="z-index:1"><div class="papel logo-pag"><img id="logoPag" alt=""></div></div>
+    <div class="hoja" id="h2" style="z-index:2"><div class="papel cara-frente" id="p2"></div><div class="cara-atras"></div></div>
+    <div class="hoja" id="h1" style="z-index:3"><div class="papel cara-frente" id="p1"></div><div class="cara-atras"></div></div>
+    <div class="tapa" style="z-index:4">
+      <div class="cara-frente"><div class="marco"><img id="portada" alt=""></div><div class="nombre">GALERÍA</div></div>
+      <div class="cara-atras"></div>
+    </div>
   </div>
+</div>
 
-  <model-viewer id="mv" ar ar-modes="webxr quick-look" ar-placement="floor" ar-scale="fixed"
-                camera-controls touch-action="pan-y" shadow-intensity="1" shadow-softness="0.8"
-                camera-orbit="0deg 70deg auto" field-of-view="40deg" interaction-prompt="none"
-                auto-rotate auto-rotate-delay="0" rotation-per-second="12deg">
-    <button slot="ar-button" class="ar"><svg viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7zM12 12l9-5M12 12v10M12 12L3 7"/></svg>Ver en mi espacio</button>
-  </model-viewer>
-  <div class="sinar" id="sinar" hidden>Abrí esta página en tu celular</div>
-  <div class="cargando" id="cargando"><div class="anillo"></div></div>
+<header>
+  <h1>Galería</h1>
+  <div class="zoom-btns"><button id="menos" aria-label="Alejar">−</button><button id="mas" aria-label="Acercar">+</button></div>
+</header>
+<main id="mosaico"></main>
 
-<script type="module">
-import * as THREE from 'three';
-import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+<div id="visor">
+  <img id="grande" alt="">
+  <button id="cerrar" aria-label="Cerrar">✕</button>
+  <button id="ant" aria-label="Anterior">‹</button>
+  <button id="sig" aria-label="Siguiente">›</button>
+</div>
 
-const fotos = [...(window.CAMPOREE?.fotos || []), ...(window.INSUMOS || [])];
-const N = fotos.length;
-const ALTURA = 1.45;                              // centro de la foto (m)
-const ANCHO = 0.85, ALTO_MAX = 0.85;              // tamaño máximo de cada foto (m)
-const GROSOR = 0.04;
-const R = Math.max(2, N * 1.05 / (2 * Math.PI));  // radio del círculo según cantidad
+<script>
+(() => {
+  const F = (window.GALERIA || []).map(([src]) => ({ src, min: src.replace('galeria_web/', 'galeria_web/min/') }));
+  const $ = id => document.getElementById(id);
+  const espera = ms => new Promise(r => setTimeout(r, ms));
 
-const cargar = src => new Promise(res => {
-  const img = new Image();
-  img.onload = () => {
-    // textura de máx. 768 px: liviana para el AR del teléfono
-    const k = Math.min(1, 768 / Math.max(img.naturalWidth, img.naturalHeight));
-    const c = document.createElement('canvas');
-    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    res(c);
-  };
-  img.onerror = () => res(null);
-  img.src = src;
-});
+  // ---------- álbum de entrada ----------
+  const azar = n => Array.from({ length: n }, () => F[Math.floor(Math.random() * F.length)].min);
+  $('portada').src = F[0].min;   // portada: logo de Panteras
+  $('logoPag').src = F[0].src;
+  for (const id of ['p1', 'p2']) $(id).innerHTML = azar(4).map(s => `<img src="${s}" alt="">`).join('');
 
-const galeria = new THREE.Group();
-const matMarco = new THREE.MeshStandardMaterial({ color: 0x2a2118, roughness: .6, metalness: .1 });
-const matPoste = new THREE.MeshStandardMaterial({ color: 0xc9a46a, roughness: .3, metalness: .8 });
-const matBase  = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: .5, metalness: .3 });
+  // Vuela una imagen de un rectángulo a otro (Web Animations)
+  function volar(el, de, a, dur, easing) {
+    return el.animate([
+      { left: de.left + 'px', top: de.top + 'px', width: de.width + 'px', height: de.height + 'px', borderRadius: de.r || '3px' },
+      { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px', borderRadius: a.r || '3px' }
+    ], { duration: dur, easing, fill: 'forwards' }).finished;
+  }
+  async function abrirAlbum() {
+    const libro = $('libro');
+    await espera(1100);
+    libro.classList.add('abierto');           // se abre la tapa
+    await espera(1200);
+    $('h1').classList.add('pasada');          // pasan las hojas
+    await espera(550);
+    $('h2').classList.add('pasada');          // queda a la vista la página del logo
+    await espera(1300);
 
-const lienzos = await Promise.all(fotos.map(f => cargar(f.foto)));
-lienzos.forEach((c, i) => {
-  if (!c) return;
-  const ar = c.width / c.height;
-  let w = ANCHO, h = w / ar; if (h > ALTO_MAX) { h = ALTO_MAX; w = h * ar; }
+    // El logo se despega de la página, crece al centro y luego se acomoda como primera foto del mosaico
+    const logo = $('logoPag');
+    const r0 = logo.getBoundingClientRect();
+    const v = document.createElement('img');
+    v.id = 'volador'; v.src = F[0].src;
+    Object.assign(v.style, { left: r0.left + 'px', top: r0.top + 'px', width: r0.width + 'px', height: r0.height + 'px' });
+    document.body.appendChild(v);
+    logo.style.visibility = 'hidden';
+    $('album').classList.add('fuera');
+    const lado = Math.min(innerWidth * .78, innerHeight * .6);
+    const centro = { left: (innerWidth - lado) / 2, top: (innerHeight - lado) / 2, width: lado, height: lado, r: '50%' };
+    await volar(v, r0, centro, 900, 'cubic-bezier(.3,.8,.3,1)');
+    await espera(500);
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.userData.mimeType = 'image/jpeg';
-  const matFoto = new THREE.MeshStandardMaterial({ map: tex, roughness: 1, metalness: 0 });
+    document.body.classList.remove('bloqueado');
+    scrollTo(0, 0);
+    const primera = imgs[0];
+    primera.style.visibility = 'hidden';
+    revelar(1);
+    await volar(v, { ...centro, r: '50%' }, primera.getBoundingClientRect(), 750, 'cubic-bezier(.6,0,.25,1)');
+    primera.style.visibility = '';
+    v.remove();
+    $('album').remove();
+  }
+  function revelar(desde = 0) {
+    // Las demás fotos aparecen en cascada alrededor del logo
+    const alto = innerHeight;
+    imgs.forEach((im, i) => {
+      if (i < desde || im.getBoundingClientRect().top > alto) return;
+      im.animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+                 { duration: 550, delay: 250 + i * 22, easing: 'cubic-bezier(.2,.8,.3,1.15)', fill: 'backwards' });
+    });
+  }
 
-  const g = new THREE.Group();
-  const marco = new THREE.Mesh(new THREE.BoxGeometry(w + .06, h + .06, GROSOR), matMarco);
-  marco.position.y = ALTURA; g.add(marco);
-  // frente (hacia el centro) y dorso (misma foto, derecha, para verla desde afuera)
-  const plano = new THREE.PlaneGeometry(w, h);
-  const frente = new THREE.Mesh(plano, matFoto); frente.position.set(0, ALTURA, GROSOR / 2 + .002); g.add(frente);
-  const dorso = new THREE.Mesh(plano, matFoto); dorso.position.set(0, ALTURA, -GROSOR / 2 - .002); dorso.rotation.y = Math.PI; g.add(dorso);
-  // poste y base hasta el piso
-  const altoPoste = ALTURA - h / 2 - .03;
-  const poste = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, altoPoste, 12), matPoste);
-  poste.position.y = altoPoste / 2; g.add(poste);
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(.14, .16, .02, 24), matBase);
-  base.position.y = .01; g.add(base);
+  // ---------- mosaico ----------
+  const mosaico = $('mosaico');
+  const COLS = [1, 2, 3, 4, 5, 6, 8, 10, 12];
+  let nivel = Math.max(0, COLS.indexOf(innerWidth > 900 ? 6 : 3));
+  const imgs = F.map((f, i) => {
+    const im = new Image();
+    im.alt = ''; im.loading = 'lazy'; im.decoding = 'async';
+    im.onload = () => im.classList.add('listo');
+    im.dataset.i = i;
+    mosaico.appendChild(im);
+    return im;
+  });
+  function cargarSrc(im) {
+    const f = F[im.dataset.i];
+    const nuevo = COLS[nivel] <= 2 ? f.src : f.min;   // con pocas columnas usa la versión grande
+    if (im.getAttribute('src') !== nuevo) im.src = nuevo;
+  }
+  function aplicarCols() {
+    mosaico.style.setProperty('--cols', COLS[nivel]);
+    mosaico.style.setProperty('--gap', COLS[nivel] >= 8 ? '2px' : '4px');
+  }
+  aplicarCols();
+  imgs.forEach(cargarSrc);
 
-  const a = (i / N) * Math.PI * 2;
-  g.position.set(Math.sin(a) * R, 0, -Math.cos(a) * R);
-  g.lookAt(0, 0, 0);
-  galeria.add(g);
-});
 
-// El círculo queda delante tuyo al abrir el AR: caminás hacia adelante para entrar
-galeria.position.z = -R * .4;
-const escena = new THREE.Scene(); escena.add(galeria);
+  // Cambiar columnas animando cada foto desde su lugar anterior (se van acomodando)
+  function cambiarNivel(d, foco) {
+    const n = Math.min(COLS.length - 1, Math.max(0, nivel + d));
+    if (n === nivel) return;
+    const ancla = foco || imgs.find(im => im.getBoundingClientRect().bottom > 80) || imgs[0];
+    const antesAncla = ancla.getBoundingClientRect().top;
+    const visibles = imgs.filter(im => { const r = im.getBoundingClientRect(); return r.bottom > -200 && r.top < innerHeight + 200; });
+    const antes = new Map(visibles.map(im => [im, im.getBoundingClientRect()]));
+    nivel = n;
+    aplicarCols();
+    scrollBy(0, ancla.getBoundingClientRect().top - antesAncla);   // mantiene la foto de referencia en su lugar
+    for (const [im, a] of antes) {
+      const b = im.getBoundingClientRect();
+      if (b.bottom < -200 || b.top > innerHeight + 200) continue;
+      im.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width})`, transformOrigin: '0 0' },
+                  { transform: 'none', transformOrigin: '0 0' }], { duration: 420, easing: 'cubic-bezier(.3,.7,.2,1)' });
+    }
+    imgs.forEach(cargarSrc);
+  }
+  $('mas').onclick = () => cambiarNivel(-1);
+  $('menos').onclick = () => cambiarNivel(1);
 
-new GLTFExporter().parse(escena, glb => {
-  const mv = document.getElementById('mv');
-  mv.addEventListener('load', () => {
-    document.getElementById('cargando').classList.add('fuera');
-    if (!mv.canActivateAR) document.getElementById('sinar').hidden = false;
-  }, { once: true });
-  mv.src = URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' }));
-}, e => console.error(e), { binary: true, maxTextureSize: 1024 });
+  // Pellizco con dos dedos (celular) y Ctrl + rueda / trackpad (computadora)
+  let pinch = null;
+  mosaico.addEventListener('touchstart', e => {
+    if (e.touches.length === 2) {
+      const [a, b] = e.touches;
+      pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+                foco: document.elementFromPoint((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2) };
+    }
+  }, { passive: true });
+  mosaico.addEventListener('touchmove', e => {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    const [a, b] = e.touches;
+    const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    const r = d / pinch.d;
+    const foco = pinch.foco && pinch.foco.tagName === 'IMG' ? pinch.foco : null;
+    if (r > 1.35) { cambiarNivel(-1, foco); pinch.d = d; }
+    else if (r < 0.74) { cambiarNivel(1, foco); pinch.d = d; }
+  }, { passive: false });
+  mosaico.addEventListener('touchend', () => { pinch = null; });
+  let acum = 0;
+  addEventListener('wheel', e => {
+    if (!e.ctrlKey || $('visor').classList.contains('on')) return;
+    e.preventDefault();
+    acum += e.deltaY;
+    if (Math.abs(acum) > 60) { cambiarNivel(acum > 0 ? 1 : -1, e.target.tagName === 'IMG' ? e.target : null); acum = 0; }
+  }, { passive: false });
+
+  // ---------- visor de una foto ----------
+  const visor = $('visor'), grande = $('grande');
+  let actual = -1, escala = 1;
+  function abrir(i) {
+    actual = (i + F.length) % F.length;
+    escala = 1; grande.style.transform = '';
+    grande.src = F[actual].min;                     // muestra rápido la miniatura…
+    const hd = new Image(); hd.onload = () => { if (F[actual].src === hd.getAttribute('src')) grande.src = hd.src; };
+    hd.src = F[actual].src;                          // …y luego la versión grande
+    visor.classList.add('on');
+    document.body.classList.add('bloqueado');
+  }
+  function cerrar() { visor.classList.remove('on'); document.body.classList.remove('bloqueado'); }
+  mosaico.addEventListener('click', e => { if (e.target.tagName === 'IMG') abrir(+e.target.dataset.i); });
+  $('cerrar').onclick = cerrar;
+  $('ant').onclick = () => abrir(actual - 1);
+  $('sig').onclick = () => abrir(actual + 1);
+  addEventListener('keydown', e => {
+    if (!visor.classList.contains('on')) return;
+    if (e.key === 'Escape') cerrar();
+    if (e.key === 'ArrowRight') abrir(actual + 1);
+    if (e.key === 'ArrowLeft') abrir(actual - 1);
+  });
+  // Deslizar para cambiar de foto, doble toque para acercar
+  let t0 = null, ultimoToque = 0;
+  visor.addEventListener('touchstart', e => { if (e.touches.length === 1) t0 = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { passive: true });
+  visor.addEventListener('touchend', e => {
+    if (!t0) return;
+    const t = e.changedTouches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y;
+    t0 = null;
+    if (escala === 1 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) return abrir(actual + (dx < 0 ? 1 : -1));
+    if (escala === 1 && dy > 90) return cerrar();
+    const ahora = Date.now();
+    if (ahora - ultimoToque < 300) { escala = escala === 1 ? 2.2 : 1; grande.style.transform = `scale(${escala})`; }
+    ultimoToque = ahora;
+  });
+  grande.addEventListener('dblclick', () => { escala = escala === 1 ? 2.2 : 1; grande.style.transform = `scale(${escala})`; });
+
+  abrirAlbum();
+})();
 </script>
 </body>
 </html>
